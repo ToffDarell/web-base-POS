@@ -1,0 +1,183 @@
+- generic [ref=e1]:
+  - generic [ref=e2]:
+    - banner [ref=e3]:
+      - generic [ref=e4]:
+        - generic [ref=e5]:
+          - link "PASARABU" [ref=e6] [cursor=pointer]:
+            - /url: /
+          - generic [ref=e9]:
+            - generic [ref=e10]: Active Branch
+            - combobox "Active Branch Selector" [ref=e11] [cursor=pointer]:
+              - option "Tagaytay Main Branch" [selected]
+              - option "SLEX Mamplasan"
+              - option "NLEX Pampanga"
+        - navigation "Store Management Navigation" [ref=e12]:
+          - button "Products" [ref=e13] [cursor=pointer]
+          - button "Suppliers & Consignment" [active] [ref=e16] [cursor=pointer]
+          - button "Receiving & Pullouts" [ref=e18] [cursor=pointer]
+          - button "Sales & Invoices" [ref=e20] [cursor=pointer]
+          - button "Reports & BIR" [ref=e22] [cursor=pointer]
+          - button "Users" [ref=e24] [cursor=pointer]
+        - generic [ref=e26]:
+          - generic [ref=e27]:
+            - generic [ref=e28]: User Role
+            - combobox "User Role" [ref=e29] [cursor=pointer]:
+              - option "DBA (Admin)" [selected]
+              - option "Branch Manager"
+              - option "Cashier"
+              - option "El Rimms (Supplier)"
+          - link "[ OPEN CASHIER POS (F1) ]" [ref=e30] [cursor=pointer]:
+            - /url: /pos
+    - main [ref=e34]:
+      - generic [ref=e624]:
+        - generic [ref=e625]:
+          - generic [ref=e626]:
+            - generic [ref=e627]:
+              - generic [ref=e628]: "Supplier:"
+              - combobox "Supplier Stock Card Filter" [ref=e629] [cursor=pointer]:
+                - option "EL RIMMS (CONS)" [selected]
+                - option "BAGUIO STRW - ARIEL (COD)"
+                - option "BREN RAPHAELS UBE (COD)"
+                - option "RODILLAS CAKE (COD)"
+                - option "SAM LECHE FLAN (CONS)"
+                - option "BBS (CONS)"
+                - option "SUPER CRISP (CONS)"
+                - option "LITTLE MARIA (CONS)"
+                - option "STA ROSA - BALIBAGO (COD)"
+                - option "LANDERS STORE (COD)"
+                - option "PUREGOLD STORE (COD)"
+                - option "ALL SUPPLIERS (CONSOLIDATED)"
+            - generic [ref=e630] [cursor=pointer]:
+              - checkbox "With Balance Only" [ref=e631]
+              - generic [ref=e632]: With Balance Only
+            - generic [ref=e633]:
+              - generic [ref=e634]: •
+              - generic [ref=e635]: "TIN: 742-819-003-000"
+              - generic [ref=e636]: •
+              - generic [ref=e637]: 15th & 30th Bi-Monthly Consignment Cutoff
+          - generic [ref=e638]:
+            - button "Supplier Directory (11)" [ref=e639] [cursor=pointer]
+            - button "Export CSV" [ref=e645] [cursor=pointer]
+            - link "Vendor Portal" [ref=e650] [cursor=pointer]:
+              - /url: /supplier-portal
+            - button "[Print Settlement Slip]" [ref=e656] [cursor=pointer]
+        - table [ref=e663]:
+          - rowgroup [ref=e664]:
+            - row [ref=e665]:
+              - columnheader "Item Code" [ref=e666]
+              - columnheader "Item Name" [ref=e667]
+              - columnheader "UOM" [ref=e668]
+              - columnheader "U.Cost" [ref=e669]
+              - columnheader "S.Price" [ref=e670]
+              - columnheader "Beginning" [ref=e671]
+              - columnheader "Delivered" [ref=e672]
+              - columnheader "Sales" [ref=e673]
+              - columnheader "Pullout" [ref=e674]
+              - columnheader "Return" [ref=e675]
+              - columnheader "Adj" [ref=e676]
+              - columnheader "Ending Balance" [ref=e677]
+          - rowgroup [ref=e678]:
+            - row [ref=e679]:
+              - cell "5510020260056" [ref=e680]
+              - cell "EL RIMMS CHICHARON BAGNET EL RIMMS (CONS) • Markup 50%" [ref=e681]:
+                - generic [ref=e682]: EL RIMMS CHICHARON BAGNET
+                - generic [ref=e683]: EL RIMMS (CONS) • Markup 50%
+              - cell "pcs" [ref=e684]
+              - cell "₱130.00" [ref=e685]
+              - cell "₱195.00" [ref=e686]
+              - cell "29.00" [ref=e687]
+              - cell "20.00" [ref=e688]
+              - cell "18.00" [ref=e689]
+              - cell "2" [ref=e690]
+              - cell "0.00" [ref=e691]
+              - cell "0" [ref=e692]
+              - cell "29.00" [ref=e693]
+            - row [ref=e695]:
+              - cell "5510020260018" [ref=e696]
+              - cell "EL RIMMS ISAW EL RIMMS (CONS) • Markup 50%" [ref=e697]:
+                - generic [ref=e698]: EL RIMMS ISAW
+                - generic [ref=e699]: EL RIMMS (CONS) • Markup 50%
+              - cell "pcs" [ref=e700]
+              - cell "₱110.00" [ref=e701]
+              - cell "₱165.00" [ref=e702]
+              - cell "47.00" [ref=e703]
+              - cell "15.00" [ref=e704]
+              - cell "14.00" [ref=e705]
+              - cell "1" [ref=e706]
+              - cell "0.00" [ref=e707]
+              - cell "0" [ref=e708]
+              - cell "47.00" [ref=e709]
+            - row [ref=e711]:
+              - cell "5510020260032" [ref=e712]
+              - cell "EL RIMMS KASOY S-POUCH EL RIMMS (CONS) • Markup 50%" [ref=e713]:
+                - generic [ref=e714]: EL RIMMS KASOY S-POUCH
+                - generic [ref=e715]: EL RIMMS (CONS) • Markup 50%
+              - cell "pcs" [ref=e716]
+              - cell "₱100.00" [ref=e717]
+              - cell "₱150.00" [ref=e718]
+              - cell "50.00" [ref=e719]
+              - cell "25.00" [ref=e720]
+              - cell "25.00" [ref=e721]
+              - cell "0" [ref=e722]
+              - cell "0.00" [ref=e723]
+              - cell "0" [ref=e724]
+              - cell "50.00" [ref=e725]
+            - row [ref=e727]:
+              - cell "5510020260049" [ref=e728]
+              - cell "EL RIMMS MIKI EL RIMMS (CONS) • Markup 50%" [ref=e729]:
+                - generic [ref=e730]: EL RIMMS MIKI
+                - generic [ref=e731]: EL RIMMS (CONS) • Markup 50%
+              - cell "pcs" [ref=e732]
+              - cell "₱60.00" [ref=e733]
+              - cell "₱90.00" [ref=e734]
+              - cell "20.00" [ref=e735]
+              - cell "10.00" [ref=e736]
+              - cell "22.00" [ref=e737]
+              - cell "1" [ref=e738]
+              - cell "0.00" [ref=e739]
+              - cell "0" [ref=e740]
+              - cell "7.00" [ref=e741]
+            - row [ref=e743]:
+              - cell "5510020260025" [ref=e744]
+              - cell "EL RIMMS SALMON SKIN EL RIMMS (CONS) • Markup 50%" [ref=e745]:
+                - generic [ref=e746]: EL RIMMS SALMON SKIN
+                - generic [ref=e747]: EL RIMMS (CONS) • Markup 50%
+              - cell "pcs" [ref=e748]
+              - cell "₱110.00" [ref=e749]
+              - cell "₱165.00" [ref=e750]
+              - cell "50.00" [ref=e751]
+              - cell "15.00" [ref=e752]
+              - cell "16.00" [ref=e753]
+              - cell "0" [ref=e754]
+              - cell "0.00" [ref=e755]
+              - cell "0" [ref=e756]
+              - cell "49.00" [ref=e757]
+          - rowgroup [ref=e759]:
+            - row [ref=e760]:
+              - cell "STOCK CARD TOTALS:" [ref=e761]
+              - cell "₱510.00" [ref=e762]
+              - cell "—" [ref=e763]
+              - cell "196.00" [ref=e764]
+              - cell "85.00" [ref=e765]
+              - cell "95.00" [ref=e766]
+              - cell "4" [ref=e767]
+              - cell "0.00" [ref=e768]
+              - cell "0" [ref=e769]
+              - cell "182.00 (₱19,750.00)" [ref=e770]
+        - generic [ref=e771]:
+          - generic [ref=e772]:
+            - generic [ref=e773]: "Consignment Settlement (EL RIMMS):"
+            - generic [ref=e774]:
+              - generic [ref=e775]: "Units Sold (95 pcs) × Agreed Cost:"
+              - generic [ref=e776]: ₱9,460.00
+            - generic [ref=e777]: −
+            - generic [ref=e778]:
+              - generic [ref=e779]: "Pullout Deductions (4 pcs):"
+              - generic [ref=e780]: ₱430.00
+            - generic [ref=e781]: =
+            - generic [ref=e782]:
+              - generic [ref=e783]: "Net Remittance Due:"
+              - generic [ref=e784]: ₱9,030.00
+          - button "[Print Settlement Slip]" [ref=e785] [cursor=pointer]
+  - button "Open Next.js Dev Tools" [ref=e791] [cursor=pointer]
+  - alert [ref=e622]

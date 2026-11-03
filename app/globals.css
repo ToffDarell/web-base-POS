@@ -1,0 +1,252 @@
+@import "tailwindcss";
+
+:root {
+  --background: #F8FAFC;
+  --foreground: #0F172A;
+  --color-primary: #0F172A;
+  --color-accent: #D97706;
+  --color-card: #FFFFFF;
+  --color-border: #E2E8F0;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-inter), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--font-inter), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
+  font-feature-settings: "tnum" 1, "cv02" 1, "cv03" 1, "cv04" 1;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* Force consistent Inter font & tabular numerals across all elements */
+.font-mono,
+.font-sans,
+table,
+input,
+select,
+button {
+  font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "cv02" 1, "cv03" 1, "cv04" 1;
+}
+
+/* ============================================================================
+   CONSISTENT DUAL-THEME PALETTE SYSTEM
+   1. .theme-light ("Hybrid Daylight Ledger" — Default)
+      - Top Nav stays authoritative Slate-900 (#0F172A)
+      - Workspace & Tables use crisp Daylight Paper (#FFFFFF / #F8FAFC)
+   2. .theme-dark ("Lifted Graphite Slate")
+      - Lifts pitch-black #020617 to softer Graphite Slate (#0F172A / #1E293B)
+   ============================================================================ */
+
+/* Lifted Dark Mode: soften harsh pitch-black slate-950 (#020617) into calm slate-900 (#0F172A) */
+.theme-dark main .bg-slate-950,
+.theme-dark main.bg-slate-950 {
+  background-color: #0f172a !important;
+}
+.theme-dark main .bg-slate-900\/70,
+.theme-dark main .bg-slate-900\/95,
+.theme-dark main .bg-slate-900 {
+  background-color: #1e293b !important;
+}
+.theme-dark main tbody tr:nth-child(even) {
+  background-color: rgba(30, 41, 59, 0.35);
+}
+.theme-dark main tbody tr:hover {
+  background-color: rgba(51, 65, 85, 0.55) !important;
+}
+
+/* Daylight Ledger Mode (.theme-light): Crisp paper-white tables & slate-100 filter bars */
+.theme-light {
+  background-color: #f8fafc !important;
+  color: #0f172a !important;
+}
+
+.theme-light main,
+.theme-light main .bg-slate-950 {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+}
+
+/* Action & Filter Bars in Light Mode */
+.theme-light main .bg-slate-900\/70 {
+  background-color: #f1f5f9 !important;
+  border-color: #e2e8f0 !important;
+}
+
+/* Sticky Table Headers & Sticky Bottom Footers in Light Mode */
+.theme-light main thead.bg-slate-900\/95,
+.theme-light main thead.bg-slate-900 {
+  background-color: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+  color: #475569 !important;
+}
+
+.theme-light main tfoot.bg-slate-900,
+.theme-light main div.bg-slate-900 {
+  background-color: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+
+/* Table Rows & Borders in Light Mode */
+.theme-light main .border-slate-800,
+.theme-light main .border-slate-700 {
+  border-color: #e2e8f0 !important;
+}
+
+.theme-light main .divide-slate-800\/60 > :not([hidden]) ~ :not([hidden]),
+.theme-light main .divide-slate-800 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #f1f5f9 !important;
+}
+
+.theme-light main tbody tr:nth-child(even) {
+  background-color: #f8fafc;
+}
+
+.theme-light main tbody tr:hover {
+  background-color: #fffbeb !important; /* Subtle warm amber paper highlight */
+}
+
+/* Typography in Light Mode */
+.theme-light main .text-white,
+.theme-light main .text-slate-100 {
+  color: #0f172a !important;
+}
+
+.theme-light main .text-slate-200,
+.theme-light main .text-slate-300 {
+  color: #334155 !important;
+}
+
+.theme-light main .text-slate-400,
+.theme-light main .text-slate-500 {
+  color: #64748b !important;
+}
+
+.theme-light main tr:hover .group-hover\:text-amber-300 {
+  color: #b45309 !important;
+}
+
+/* Form Controls & Secondary Buttons in Light Mode */
+.theme-light main input,
+.theme-light main select,
+.theme-light main pre {
+  background-color: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+
+.theme-light main input::placeholder {
+  color: #94a3b8 !important;
+}
+
+.theme-light main .bg-slate-800\/90,
+.theme-light main .bg-slate-800,
+.theme-light main .bg-slate-900 {
+  background-color: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+}
+
+.theme-light main button.bg-slate-800\/90:hover,
+.theme-light main button.bg-slate-900:hover,
+.theme-light main a.bg-slate-800\/90:hover {
+  background-color: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+/* Segmented Controls in Light Mode */
+.theme-light main .inline-flex.bg-slate-950 {
+  background-color: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
+}
+
+.theme-light main .inline-flex.bg-slate-950 button.bg-slate-800 {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+/* Consistent Semantic Badges in Light Mode */
+.theme-light main .bg-amber-500\/15,
+.theme-light main .bg-amber-500\/10 {
+  background-color: #fef3c7 !important;
+  border-color: #fcd34d !important;
+  color: #b45309 !important;
+}
+
+.theme-light main .text-amber-300,
+.theme-light main .text-amber-400 {
+  color: #b45309 !important;
+}
+
+.theme-light main .bg-emerald-500\/10 {
+  background-color: #d1fae5 !important;
+  color: #047857 !important;
+}
+
+.theme-light main .text-emerald-400 {
+  color: #047857 !important;
+}
+
+/* Primary Action Buttons Keep Crisp White Text in Both Themes */
+.theme-light main button.bg-amber-600,
+.theme-light main button.bg-emerald-600 {
+  color: #ffffff !important;
+}
+
+/* Custom Scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.theme-dark ::-webkit-scrollbar-track {
+  background: #0f172a;
+}
+.theme-dark ::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 4px;
+}
+.theme-light ::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+.theme-light ::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+.theme-light ::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes receiptFeed {
+  0% {
+    transform: translateY(-85%);
+    opacity: 0.2;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.animate-receipt-feed {
+  animation: receiptFeed 1.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}

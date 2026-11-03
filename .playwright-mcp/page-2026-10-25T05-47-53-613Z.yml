@@ -1,0 +1,122 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e2]:
+    - complementary [ref=e3]:
+      - generic [ref=e4]:
+        - generic [ref=e5]: pasalubong.
+        - generic [ref=e6]: consignment pos
+      - generic [ref=e7]:
+        - generic [ref=e8]: Select Branch
+        - combobox "Select Branch" [ref=e9] [cursor=pointer]:
+          - option "SLEX Mamplasan" [selected]
+          - option "Tagaytay Rotonda"
+          - option "NLEX Pampanga"
+      - navigation "Main" [ref=e10]:
+        - button "Dashboard 4" [ref=e11] [cursor=pointer]:
+          - generic [ref=e14]: Dashboard
+          - generic [ref=e15]: "4"
+        - button "POS" [ref=e16] [cursor=pointer]
+        - button "Consignment Audit" [ref=e20] [cursor=pointer]
+      - generic [ref=e24]:
+        - button "Receive Stock" [ref=e25] [cursor=pointer]
+        - button "Bad Order" [ref=e30] [cursor=pointer]
+        - button "Remit GCash" [ref=e35] [cursor=pointer]
+      - generic [ref=e40]:
+        - generic [ref=e41]: MA
+        - generic [ref=e42]:
+          - generic [ref=e43]: Marites
+          - generic [ref=e44]: Cashier
+    - generic [ref=e45]:
+      - banner [ref=e46]:
+        - heading "POS" [level=1] [ref=e47]
+        - paragraph [ref=e48]: SLEX Mamplasan · Marites
+      - generic [ref=e50]:
+        - generic [ref=e51]:
+          - generic [ref=e52]:
+            - heading "New Order" [level=2] [ref=e53]
+            - button "Clear order" [ref=e54] [cursor=pointer]
+          - generic [ref=e57]:
+            - generic [ref=e58]: Item
+            - generic [ref=e59]: Qty
+            - generic [ref=e60]: Total
+          - generic [ref=e62]:
+            - generic [ref=e63]:
+              - generic [ref=e64]: Los Baños Buko Pie
+              - generic [ref=e65]: ₱320
+            - generic [ref=e66]:
+              - button "Remove one Los Baños Buko Pie" [ref=e67] [cursor=pointer]: −
+              - generic [ref=e68]: "1"
+              - button "Add one Los Baños Buko Pie" [ref=e69] [cursor=pointer]: +
+            - generic [ref=e70]: ₱320
+          - generic [ref=e71]:
+            - generic [ref=e72]:
+              - button "Cash" [ref=e73] [cursor=pointer]
+              - button "GCash" [ref=e74] [cursor=pointer]
+            - generic [ref=e75]:
+              - generic [ref=e76]: Total
+              - generic [ref=e77]: ₱320
+            - button "Complete Sale" [ref=e78] [cursor=pointer]
+        - generic [ref=e79]:
+          - generic [ref=e80]:
+            - button "Pies & Kakanin" [ref=e81] [cursor=pointer]
+            - button "Jars & Spreads" [ref=e83] [cursor=pointer]
+            - button "Biscuits & Tarts" [ref=e85] [cursor=pointer]
+            - button "Savory Snacks" [ref=e87] [cursor=pointer]
+          - searchbox "Search products" [ref=e90]
+          - generic [ref=e91]:
+            - article [ref=e92]:
+              - button "Add Los Baños Buko Pie to order" [ref=e93] [cursor=pointer]:
+                - img "Los Baños Buko Pie" [ref=e94]
+                - generic [ref=e95]: 1d left
+              - generic [ref=e96]:
+                - button "Remove one Los Baños Buko Pie" [ref=e97] [cursor=pointer]: −
+                - generic [ref=e98]: "01"
+                - button "Add one Los Baños Buko Pie" [ref=e99] [cursor=pointer]: +
+              - generic [ref=e100]:
+                - generic [ref=e101]:
+                  - generic [ref=e102]: Los Baños Buko Pie
+                  - generic [ref=e103]: Orient Kitchen
+                - generic [ref=e104]: ₱320
+            - article [ref=e105]:
+              - button "Add Pagsanjan Espasol to order" [ref=e106] [cursor=pointer]:
+                - img "Pagsanjan Espasol" [ref=e107]
+                - generic [ref=e108]: 2d left
+              - generic [ref=e109]:
+                - generic [ref=e110]:
+                  - generic [ref=e111]: Pagsanjan Espasol
+                  - generic [ref=e112]: 18 in stock
+                - generic [ref=e113]: ₱135
+            - article [ref=e114]:
+              - button "Add Baguio Ube Halaya to order" [ref=e115] [cursor=pointer]:
+                - img "Baguio Ube Halaya" [ref=e116]
+              - generic [ref=e117]:
+                - generic [ref=e118]:
+                  - generic [ref=e119]: Baguio Ube Halaya
+                  - generic [ref=e120]: 25 in stock
+                - generic [ref=e121]: ₱390
+            - article [ref=e122]:
+              - button "Add Dumaguete Silvanas to order" [ref=e123] [cursor=pointer]:
+                - img "Dumaguete Silvanas" [ref=e124]
+              - generic [ref=e125]:
+                - generic [ref=e126]:
+                  - generic [ref=e127]: Dumaguete Silvanas
+                  - generic [ref=e128]: 20 in stock
+                - generic [ref=e129]: ₱340
+            - article [ref=e130]:
+              - button "Add Tagaytay Pineapple Tart to order" [ref=e131] [cursor=pointer]:
+                - img "Tagaytay Pineapple Tart" [ref=e132]
+              - generic [ref=e133]:
+                - generic [ref=e134]:
+                  - generic [ref=e135]: Tagaytay Pineapple Tart
+                  - generic [ref=e136]: 32 in stock
+                - generic [ref=e137]: ₱165
+            - article [ref=e138]:
+              - button "Add Bulacan Chicharon to order" [ref=e139] [cursor=pointer]:
+                - img "Bulacan Chicharon" [ref=e140]
+                - generic [ref=e141]: 3d left
+              - generic [ref=e142]:
+                - generic [ref=e143]:
+                  - generic [ref=e144]: Bulacan Chicharon
+                  - generic [ref=e145]: 9 in stock
+                - generic [ref=e146]: ₱220
+  - button "Open Next.js Dev Tools" [ref=e152] [cursor=pointer]
+  - alert [ref=e156]

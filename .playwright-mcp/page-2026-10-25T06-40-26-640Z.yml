@@ -1,0 +1,126 @@
+- generic [active] [ref=f3e1]:
+  - generic [ref=f3e2]:
+    - complementary [ref=f3e3]:
+      - generic [ref=f3e5]:
+        - generic [ref=f3e6]:
+          - generic [ref=f3e7]: pasalubong.
+          - generic [ref=f3e8]: consignment pos
+        - button "Collapse sidebar" [ref=f3e9] [cursor=pointer]
+      - generic [ref=f3e12]:
+        - generic [ref=f3e13]: Select Branch
+        - combobox "Select Branch" [ref=f3e14] [cursor=pointer]:
+          - option "SLEX Mamplasan" [selected]
+          - option "Tagaytay Rotonda"
+          - option "NLEX Pampanga"
+      - navigation "Main" [ref=f3e15]:
+        - button "Dashboard 4" [ref=f3e16] [cursor=pointer]:
+          - generic [ref=f3e19]: Dashboard
+          - generic [ref=f3e20]: "4"
+        - button "POS" [ref=f3e21] [cursor=pointer]
+        - button "Consignment Audit" [ref=f3e25] [cursor=pointer]
+      - generic [ref=f3e29]:
+        - button "Receive Stock" [ref=f3e30] [cursor=pointer]
+        - button "Bad Order" [ref=f3e36] [cursor=pointer]
+        - button "Remit GCash" [ref=f3e42] [cursor=pointer]
+      - generic [ref=f3e48]:
+        - generic "Marites (Cashier)" [ref=f3e49]: MA
+        - generic [ref=f3e50]:
+          - generic [ref=f3e51]: Marites
+          - generic [ref=f3e52]: Cashier
+    - generic [ref=f3e53]:
+      - banner [ref=f3e54]:
+        - heading "POS" [level=1] [ref=f3e55]
+        - paragraph [ref=f3e56]: SLEX Mamplasan · Marites
+      - generic [ref=f3e58]:
+        - generic [ref=f3e59]:
+          - generic [ref=f3e60]:
+            - generic [ref=f3e61]:
+              - button "Collapse order" [ref=f3e62] [cursor=pointer]
+              - heading "New Order" [level=2] [ref=f3e66]
+            - button "Clear order" [ref=f3e68] [cursor=pointer]
+          - generic [ref=f3e71]:
+            - generic [ref=f3e72]: Item
+            - generic [ref=f3e73]: Qty
+            - generic [ref=f3e74]: Total
+          - generic [ref=f3e76]:
+            - generic [ref=f3e77]:
+              - generic [ref=f3e78]: Los Baños Buko Pie
+              - generic [ref=f3e79]: ₱320
+            - generic [ref=f3e80]:
+              - button "Remove one Los Baños Buko Pie" [ref=f3e81] [cursor=pointer]: −
+              - generic [ref=f3e82]: "1"
+              - button "Add one Los Baños Buko Pie" [ref=f3e83] [cursor=pointer]: +
+            - generic [ref=f3e84]: ₱320
+          - generic [ref=f3e85]:
+            - generic [ref=f3e86]:
+              - button "Cash" [ref=f3e87] [cursor=pointer]
+              - button "GCash" [ref=f3e88] [cursor=pointer]
+            - generic [ref=f3e89]:
+              - generic [ref=f3e90]: Total
+              - generic [ref=f3e91]: ₱320
+            - button "Complete Sale" [ref=f3e92] [cursor=pointer]
+        - generic [ref=f3e93]:
+          - generic [ref=f3e94]:
+            - button "Pies & Kakanin" [ref=f3e95] [cursor=pointer]
+            - button "Jars & Spreads" [ref=f3e97] [cursor=pointer]
+            - button "Biscuits & Tarts" [ref=f3e99] [cursor=pointer]
+            - button "Savory Snacks" [ref=f3e101] [cursor=pointer]
+          - searchbox "Search products" [ref=f3e104]
+          - generic [ref=f3e105]:
+            - article [ref=f3e106]:
+              - button "Add Los Baños Buko Pie to order" [ref=f3e107] [cursor=pointer]:
+                - img "Los Baños Buko Pie" [ref=f3e108]
+                - generic [ref=f3e109]: 1d left
+              - generic [ref=f3e110]:
+                - button "Remove one Los Baños Buko Pie" [ref=f3e111] [cursor=pointer]: −
+                - generic [ref=f3e112]: "01"
+                - button "Add one Los Baños Buko Pie" [ref=f3e113] [cursor=pointer]: +
+              - generic [ref=f3e114]:
+                - generic [ref=f3e115]:
+                  - generic [ref=f3e116]: Los Baños Buko Pie
+                  - generic [ref=f3e117]: Orient Kitchen
+                - generic [ref=f3e118]: ₱320
+            - article [ref=f3e119]:
+              - button "Add Pagsanjan Espasol to order" [ref=f3e120] [cursor=pointer]:
+                - img "Pagsanjan Espasol" [ref=f3e121]
+                - generic [ref=f3e122]: 2d left
+              - generic [ref=f3e123]:
+                - generic [ref=f3e124]:
+                  - generic [ref=f3e125]: Pagsanjan Espasol
+                  - generic [ref=f3e126]: 18 in stock
+                - generic [ref=f3e127]: ₱135
+            - article [ref=f3e128]:
+              - button "Add Baguio Ube Halaya to order" [ref=f3e129] [cursor=pointer]:
+                - img "Baguio Ube Halaya" [ref=f3e130]
+              - generic [ref=f3e131]:
+                - generic [ref=f3e132]:
+                  - generic [ref=f3e133]: Baguio Ube Halaya
+                  - generic [ref=f3e134]: 25 in stock
+                - generic [ref=f3e135]: ₱390
+            - article [ref=f3e136]:
+              - button "Add Dumaguete Silvanas to order" [ref=f3e137] [cursor=pointer]:
+                - img "Dumaguete Silvanas" [ref=f3e138]
+              - generic [ref=f3e139]:
+                - generic [ref=f3e140]:
+                  - generic [ref=f3e141]: Dumaguete Silvanas
+                  - generic [ref=f3e142]: 20 in stock
+                - generic [ref=f3e143]: ₱340
+            - article [ref=f3e144]:
+              - button "Add Tagaytay Pineapple Tart to order" [ref=f3e145] [cursor=pointer]:
+                - img "Tagaytay Pineapple Tart" [ref=f3e146]
+              - generic [ref=f3e147]:
+                - generic [ref=f3e148]:
+                  - generic [ref=f3e149]: Tagaytay Pineapple Tart
+                  - generic [ref=f3e150]: 32 in stock
+                - generic [ref=f3e151]: ₱165
+            - article [ref=f3e152]:
+              - button "Add Bulacan Chicharon to order" [ref=f3e153] [cursor=pointer]:
+                - img "Bulacan Chicharon" [ref=f3e154]
+                - generic [ref=f3e155]: 3d left
+              - generic [ref=f3e156]:
+                - generic [ref=f3e157]:
+                  - generic [ref=f3e158]: Bulacan Chicharon
+                  - generic [ref=f3e159]: 9 in stock
+                - generic [ref=f3e160]: ₱220
+  - button "Open Next.js Dev Tools" [ref=f3e166] [cursor=pointer]
+  - alert [ref=f3e170]

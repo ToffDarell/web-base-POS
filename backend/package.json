@@ -1,0 +1,13 @@
+{
+  "name": "pasalubong-pos-backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Placeholder backend architecture for Multi-Location Pasalubong POS & Consignment System",
+  "main": "src/server.ts",
+  "scripts": {
+    "dev": "echo \"Backend is in placeholder mode (No backend muna). Run frontend for live demo.\"",
+    "build": "echo \"No build step configured yet.\""
+  },
+  "dependencies": {},
+  "devDependencies": {}
+}

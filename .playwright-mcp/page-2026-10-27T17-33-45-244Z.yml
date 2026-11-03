@@ -1,0 +1,210 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e1330]:
+    - banner [ref=e1331]:
+      - generic [ref=e1332]:
+        - generic [ref=e1333]:
+          - 'link "PASARABU PASARABU - House of Pasalubong POWERPOS v2.6 DB: powerpos [ONLINE] • SHIFT #104 (OPEN)" [ref=e1334] [cursor=pointer]':
+            - /url: /
+            - generic [ref=e1335]: PASARABU
+            - generic [ref=e1337]:
+              - generic [ref=e1338]:
+                - generic [ref=e1339]: PASARABU - House of Pasalubong
+                - generic [ref=e1340]: POWERPOS v2.6
+              - generic [ref=e1341]:
+                - generic [ref=e1342]: "DB: powerpos [ONLINE]"
+                - generic [ref=e1348]: •
+                - generic [ref=e1349]: "SHIFT #104 (OPEN)"
+          - navigation "Workspace Switcher" [ref=e1357]:
+            - link "Back-Office Admin Hub" [ref=e1358] [cursor=pointer]:
+              - /url: /
+            - link "Supplier Portal (El Rimms)" [ref=e1365] [cursor=pointer]:
+              - /url: /supplier-portal
+        - generic [ref=e1372]:
+          - generic [ref=e1373]:
+            - generic [ref=e1374]: Active Branch
+            - combobox "Active Branch Selector" [ref=e1375]:
+              - 'option "Branch: Tagaytay Main Branch" [selected]'
+              - 'option "Branch: SLEX Mamplasan"'
+              - 'option "Branch: NLEX Pampanga"'
+          - generic [ref=e1376]:
+            - generic [ref=e1377]: Active Role Switcher
+            - combobox "Role Switcher" [ref=e1378]:
+              - 'option "Role: Store Owner (Admin)"'
+              - 'option "Role: Branch Manager"'
+              - 'option "Role: Cashier"'
+              - 'option "Role: Consignment Supplier (El Rimms)" [selected]'
+          - link "[ LAUNCH POS REGISTER (F1) ]" [ref=e1379] [cursor=pointer]:
+            - /url: /pos
+    - generic [ref=e1384]:
+      - generic [ref=e1385]:
+        - generic [ref=e1386]: CONSIGNMENT VENDOR PORTAL (ISOLATED VIEW)
+        - generic [ref=e1392]:
+          - generic [ref=e1393]: EL RIMMS
+          - generic [ref=e1394]: •
+          - generic [ref=e1395]: "Code: 2026007"
+          - generic [ref=e1396]: •
+          - generic [ref=e1397]: "Terms: CONS"
+          - generic [ref=e1398]: •
+          - generic [ref=e1399]: "TIN: 742-819-003-000"
+      - generic [ref=e1400]:
+        - generic [ref=e1401]: "Vendor Account:"
+        - combobox "Vendor Account:" [ref=e1402]:
+          - option "EL RIMMS (2026007 - CONS)" [selected]
+          - option "SAM LECHE FLAN (2026009 - CONS)"
+          - option "BBS (2026008 - CONS)"
+          - option "SUPER CRISP (2026010 - CONS)"
+          - option "LITTLE MARIA (2026012 - CONS)"
+        - link "Return to Store Admin" [ref=e1403] [cursor=pointer]:
+          - /url: /
+    - main [ref=e1407]:
+      - generic [ref=e1408]:
+        - generic [ref=e1409]:
+          - generic [ref=e1410]:
+            - heading "EL RIMMS — Live Shelf & Remittance Portal" [level=1] [ref=e1411]
+            - generic [ref=e1412]: ACTIVE CONSIGNOR
+          - paragraph [ref=e1413]:
+            - text: "Branch Shelf Location:"
+            - strong [ref=e1414]: Tagaytay Main Branch (Rotonda)
+            - text: "• Cutoff Period:"
+            - strong [ref=e1415]: Oct 16 – Oct 31, 2026
+            - text: "• Payout Account: BDO Unibank • 0041-8829-1024 (El Rimms Food Products)"
+        - generic [ref=e1416]:
+          - button "Send Restock Pre-Advice (DR)" [ref=e1417]
+          - button "Download Settlement PDF / Print" [ref=e1422]
+      - region "Vendor Performance Summary" [ref=e1428]:
+        - generic [ref=e1429]:
+          - generic [ref=e1430]: Live Shelf Stock Remaining
+          - generic [ref=e1436]:
+            - generic [ref=e1437]: "182"
+            - generic [ref=e1438]: packs on shelf
+          - generic [ref=e1439]:
+            - generic [ref=e1440]: "Shelf Cost Value: ₱19,750.00"
+            - generic [ref=e1441]: 1 Need Restock
+        - generic [ref=e1442]:
+          - generic [ref=e1443]: Cutoff Units Sold
+          - generic [ref=e1448]:
+            - generic [ref=e1449]: "95"
+            - generic [ref=e1450]: units sold (Oct 16–28)
+          - generic [ref=e1451]:
+            - generic [ref=e1452]: "Gross Payable (Sold × Cost):"
+            - generic [ref=e1453]: ₱9,460.00
+        - generic [ref=e1454]:
+          - generic [ref=e1455]: Pullout / BO Deductions
+          - generic [ref=e1460]: "-₱430.00"
+          - generic [ref=e1462]:
+            - generic [ref=e1463]: "Total Returned / Damaged:"
+            - generic [ref=e1464]: 4 pcs
+        - generic [ref=e1465]:
+          - generic [ref=e1466]: Net Remittance Payout Due
+          - generic [ref=e1471]: ₱9,030.00
+          - generic [ref=e1473]:
+            - generic [ref=e1474]: "Settlement #SETTLE-202610-07"
+            - button "View Voucher →" [ref=e1475]
+      - generic [ref=e1476]:
+        - tablist [ref=e1477]:
+          - tab "1. Live Shelf Stock & Restock Alerts (5 SKUs)" [selected] [ref=e1478]
+          - tab "2. Pending Payout & Remittance Statement" [ref=e1484]
+          - tab "3. Delivery History (1) & Pullouts Log (3)" [ref=e1489]
+        - generic [ref=e1496]: "Formula: Beg + Del - Sales - Pullouts = Ending Shelf Stock"
+      - generic [ref=e1497]:
+        - generic [ref=e1498]:
+          - generic [ref=e1502]:
+            - 'heading "Restock Alert: 1 item(s) at or below minimum shelf threshold" [level=2] [ref=e1503]'
+            - paragraph [ref=e1504]: Deliver fresh batches to Tagaytay Main Branch before the weekend Tagaytay tourist rush.
+          - button "Schedule Delivery Batch" [ref=e1505]
+        - table [ref=e1508]:
+          - rowgroup [ref=e1509]:
+            - row [ref=e1510]:
+              - columnheader "Barcode / Code" [ref=e1511]
+              - columnheader "Product Description" [ref=e1512]
+              - columnheader "UOM" [ref=e1513]
+              - columnheader "Agreed Cost" [ref=e1514]
+              - columnheader "Store Retail" [ref=e1515]
+              - columnheader "Beg." [ref=e1516]
+              - columnheader "+ Del." [ref=e1517]
+              - columnheader "- Sold" [ref=e1518]
+              - columnheader "- Pullout" [ref=e1519]
+              - columnheader "Live Shelf Bal" [ref=e1520]
+              - columnheader "Shelf Status" [ref=e1521]
+          - rowgroup [ref=e1522]:
+            - row [ref=e1523]:
+              - cell "5510020260056" [ref=e1524]
+              - 'cell "EL RIMMS CHICHARON BAGNET Rack: Gondola A-1 (Front Feature) • Min Threshold: 10 pcs" [ref=e1525]':
+                - generic [ref=e1526]: EL RIMMS CHICHARON BAGNET
+                - generic [ref=e1527]: "Rack: Gondola A-1 (Front Feature) • Min Threshold: 10 pcs"
+              - cell "pcs" [ref=e1528]
+              - cell "₱130.00" [ref=e1529]
+              - cell "₱195.00" [ref=e1530]
+              - cell "29" [ref=e1531]
+              - cell "+20" [ref=e1532]
+              - cell "18" [ref=e1533]
+              - cell "-2" [ref=e1534]
+              - cell "29 pcs" [ref=e1535]
+              - cell "IN STOCK" [ref=e1536]
+            - row [ref=e1542]:
+              - cell "5510020260018" [ref=e1543]
+              - 'cell "EL RIMMS ISAW Rack: Gondola A-1 (Front Feature) • Min Threshold: 12 pcs" [ref=e1544]':
+                - generic [ref=e1545]: EL RIMMS ISAW
+                - generic [ref=e1546]: "Rack: Gondola A-1 (Front Feature) • Min Threshold: 12 pcs"
+              - cell "pcs" [ref=e1547]
+              - cell "₱110.00" [ref=e1548]
+              - cell "₱165.00" [ref=e1549]
+              - cell "47" [ref=e1550]
+              - cell "+15" [ref=e1551]
+              - cell "14" [ref=e1552]
+              - cell "-1" [ref=e1553]
+              - cell "47 pcs" [ref=e1554]
+              - cell "IN STOCK" [ref=e1555]
+            - row [ref=e1561]:
+              - cell "5510020260032" [ref=e1562]
+              - 'cell "EL RIMMS KASOY S-POUCH Rack: Gondola A-2 • Min Threshold: 15 pcs" [ref=e1563]':
+                - generic [ref=e1564]: EL RIMMS KASOY S-POUCH
+                - generic [ref=e1565]: "Rack: Gondola A-2 • Min Threshold: 15 pcs"
+              - cell "pcs" [ref=e1566]
+              - cell "₱100.00" [ref=e1567]
+              - cell "₱150.00" [ref=e1568]
+              - cell "50" [ref=e1569]
+              - cell "+25" [ref=e1570]
+              - cell "25" [ref=e1571]
+              - cell "0" [ref=e1572]
+              - cell "50 pcs" [ref=e1573]
+              - cell "IN STOCK" [ref=e1574]
+            - row [ref=e1580]:
+              - cell "5510020260049" [ref=e1581]
+              - 'cell "EL RIMMS MIKI Rack: Gondola A-1 • Min Threshold: 10 pcs" [ref=e1582]':
+                - generic [ref=e1583]: EL RIMMS MIKI
+                - generic [ref=e1584]: "Rack: Gondola A-1 • Min Threshold: 10 pcs"
+              - cell "pcs" [ref=e1585]
+              - cell "₱60.00" [ref=e1586]
+              - cell "₱90.00" [ref=e1587]
+              - cell "20" [ref=e1588]
+              - cell "+10" [ref=e1589]
+              - cell "22" [ref=e1590]
+              - cell "-1" [ref=e1591]
+              - cell "7 pcs" [ref=e1592]
+              - cell "NEED RESTOCK" [ref=e1593]
+            - row [ref=e1598]:
+              - cell "5510020260025" [ref=e1599]
+              - 'cell "EL RIMMS SALMON SKIN Rack: Gondola A-1 • Min Threshold: 12 pcs" [ref=e1600]':
+                - generic [ref=e1601]: EL RIMMS SALMON SKIN
+                - generic [ref=e1602]: "Rack: Gondola A-1 • Min Threshold: 12 pcs"
+              - cell "pcs" [ref=e1603]
+              - cell "₱110.00" [ref=e1604]
+              - cell "₱165.00" [ref=e1605]
+              - cell "50" [ref=e1606]
+              - cell "+15" [ref=e1607]
+              - cell "16" [ref=e1608]
+              - cell "0" [ref=e1609]
+              - cell "49 pcs" [ref=e1610]
+              - cell "IN STOCK" [ref=e1611]
+          - rowgroup [ref=e1617]:
+            - row [ref=e1618]:
+              - cell "Total EL RIMMS Consignment Summary:" [ref=e1619]
+              - cell "196" [ref=e1620]
+              - cell "+85" [ref=e1621]
+              - cell "95" [ref=e1622]
+              - cell "-4" [ref=e1623]
+              - cell "182 pcs" [ref=e1624]
+              - cell "₱19,750.00" [ref=e1625]
+  - button "Open Next.js Dev Tools" [ref=e777] [cursor=pointer]
+  - alert [ref=e1103]

@@ -1,0 +1,427 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e2]:
+    - banner [ref=e3]:
+      - generic [ref=e4]:
+        - generic [ref=e5]:
+          - link "PASARABU" [ref=e6] [cursor=pointer]:
+            - /url: /
+          - generic [ref=e8]:
+            - generic [ref=e9]: Active Branch
+            - combobox "Active Branch Selector" [ref=e10] [cursor=pointer]:
+              - option "Tagaytay Main Branch" [selected]
+              - option "SLEX Mamplasan"
+              - option "NLEX Pampanga"
+        - navigation "Store Management Navigation" [ref=e11]:
+          - button "Products" [ref=e12] [cursor=pointer]
+          - button "Suppliers & Consignment" [ref=e15] [cursor=pointer]
+          - button "Receiving & Pullouts" [ref=e17] [cursor=pointer]
+          - button "Sales & Invoices" [ref=e19] [cursor=pointer]
+          - button "Reports & BIR" [ref=e21] [cursor=pointer]
+          - button "Users" [ref=e23] [cursor=pointer]
+        - generic [ref=e25]:
+          - button "Switch to Dark Mode" [ref=e26] [cursor=pointer]:
+            - generic [ref=e33]: Light
+          - generic [ref=e34]:
+            - generic [ref=e35]: User Role
+            - combobox "User Role" [ref=e36] [cursor=pointer]:
+              - option "DBA (Admin)" [selected]
+              - option "Branch Manager"
+              - option "Cashier"
+              - option "El Rimms (Supplier)"
+          - link "[ OPEN CASHIER POS (F1) ]" [ref=e37] [cursor=pointer]:
+            - /url: /pos
+    - main [ref=e41]:
+      - generic [ref=e42]:
+        - generic [ref=e43]:
+          - generic [ref=e44]:
+            - textbox "Search products by name, barcode, or supplier" [ref=e46]:
+              - /placeholder: Search item or barcode...
+            - generic [ref=e47]:
+              - button "All" [ref=e48] [cursor=pointer]
+              - button "Snacks & Chicharon" [ref=e49] [cursor=pointer]
+              - button "Sweets & Jams" [ref=e50] [cursor=pointer]
+              - button "Pastries & Cakes" [ref=e51] [cursor=pointer]
+              - button "Beverages" [ref=e52] [cursor=pointer]
+          - generic [ref=e53]:
+            - button "Bulk Price Update" [ref=e54] [cursor=pointer]
+            - button "Add Product" [ref=e60] [cursor=pointer]
+        - table [ref=e64]:
+          - rowgroup [ref=e65]:
+            - row [ref=e66]:
+              - columnheader "VAT" [ref=e67]
+              - columnheader "Barcode" [ref=e68]
+              - columnheader "Item Name" [ref=e69]
+              - columnheader "Supplier" [ref=e70]
+              - columnheader "U.Cost" [ref=e71]
+              - columnheader "Retail Price" [ref=e72]
+              - columnheader "Wholesale Price" [ref=e73]
+              - columnheader "Special Price" [ref=e74]
+              - columnheader "Stock Balance" [ref=e75]
+              - columnheader "Actions" [ref=e76]
+          - rowgroup [ref=e77]:
+            - row [ref=e78] [cursor=pointer]:
+              - cell "E" [ref=e79]
+              - cell "5510020260056" [ref=e80]
+              - cell "EL RIMMS CHICHARON BAGNET SC/PWD" [ref=e81]:
+                - generic [ref=e82]:
+                  - generic [ref=e83]: EL RIMMS CHICHARON BAGNET
+                  - generic [ref=e84]: SC/PWD
+              - cell "EL RIMMS CONS" [ref=e85]:
+                - generic [ref=e86]:
+                  - generic [ref=e87]: EL RIMMS
+                  - generic [ref=e88]: CONS
+              - cell "₱130.00" [ref=e89]
+              - cell "₱195.00" [ref=e90]
+              - cell "₱165.00" [ref=e91]
+              - cell "₱160.00" [ref=e92]
+              - cell "29.00" [ref=e93]
+              - cell [ref=e95]:
+                - generic [ref=e96]:
+                  - button "Edit" [ref=e97]
+                  - button "Delete EL RIMMS CHICHARON BAGNET" [ref=e101]
+            - row [ref=e105] [cursor=pointer]:
+              - cell "E" [ref=e106]
+              - cell "5510020260018" [ref=e107]
+              - cell "EL RIMMS ISAW SC/PWD" [ref=e108]:
+                - generic [ref=e109]:
+                  - generic [ref=e110]: EL RIMMS ISAW
+                  - generic [ref=e111]: SC/PWD
+              - cell "EL RIMMS CONS" [ref=e112]:
+                - generic [ref=e113]:
+                  - generic [ref=e114]: EL RIMMS
+                  - generic [ref=e115]: CONS
+              - cell "₱110.00" [ref=e116]
+              - cell "₱165.00" [ref=e117]
+              - cell "₱140.00" [ref=e118]
+              - cell "₱135.00" [ref=e119]
+              - cell "47.00" [ref=e120]
+              - cell [ref=e122]:
+                - generic [ref=e123]:
+                  - button "Edit" [ref=e124]
+                  - button "Delete EL RIMMS ISAW" [ref=e128]
+            - row [ref=e132] [cursor=pointer]:
+              - cell "E" [ref=e133]
+              - cell "5510020260032" [ref=e134]
+              - cell "EL RIMMS KASOY S-POUCH SC/PWD" [ref=e135]:
+                - generic [ref=e136]:
+                  - generic [ref=e137]: EL RIMMS KASOY S-POUCH
+                  - generic [ref=e138]: SC/PWD
+              - cell "EL RIMMS CONS" [ref=e139]:
+                - generic [ref=e140]:
+                  - generic [ref=e141]: EL RIMMS
+                  - generic [ref=e142]: CONS
+              - cell "₱100.00" [ref=e143]
+              - cell "₱150.00" [ref=e144]
+              - cell "₱130.00" [ref=e145]
+              - cell "₱125.00" [ref=e146]
+              - cell "50.00" [ref=e147]
+              - cell [ref=e149]:
+                - generic [ref=e150]:
+                  - button "Edit" [ref=e151]
+                  - button "Delete EL RIMMS KASOY S-POUCH" [ref=e155]
+            - row [ref=e159] [cursor=pointer]:
+              - cell "E" [ref=e160]
+              - cell "5510020260049" [ref=e161]
+              - cell "EL RIMMS MIKI SC/PWD" [ref=e162]:
+                - generic [ref=e163]:
+                  - generic [ref=e164]: EL RIMMS MIKI
+                  - generic [ref=e165]: SC/PWD
+              - cell "EL RIMMS CONS" [ref=e166]:
+                - generic [ref=e167]:
+                  - generic [ref=e168]: EL RIMMS
+                  - generic [ref=e169]: CONS
+              - cell "₱60.00" [ref=e170]
+              - cell "₱90.00" [ref=e171]
+              - cell "₱75.00" [ref=e172]
+              - cell "₱72.00" [ref=e173]
+              - cell "7.00" [ref=e174]
+              - cell [ref=e176]:
+                - generic [ref=e177]:
+                  - button "Edit" [ref=e178]
+                  - button "Delete EL RIMMS MIKI" [ref=e182]
+            - row [ref=e186] [cursor=pointer]:
+              - cell "E" [ref=e187]
+              - cell "5510020260025" [ref=e188]
+              - cell "EL RIMMS SALMON SKIN SC/PWD" [ref=e189]:
+                - generic [ref=e190]:
+                  - generic [ref=e191]: EL RIMMS SALMON SKIN
+                  - generic [ref=e192]: SC/PWD
+              - cell "EL RIMMS CONS" [ref=e193]:
+                - generic [ref=e194]:
+                  - generic [ref=e195]: EL RIMMS
+                  - generic [ref=e196]: CONS
+              - cell "₱110.00" [ref=e197]
+              - cell "₱165.00" [ref=e198]
+              - cell "₱140.00" [ref=e199]
+              - cell "₱135.00" [ref=e200]
+              - cell "49.00" [ref=e201]
+              - cell [ref=e203]:
+                - generic [ref=e204]:
+                  - button "Edit" [ref=e205]
+                  - button "Delete EL RIMMS SALMON SKIN" [ref=e209]
+            - row [ref=e213] [cursor=pointer]:
+              - cell "E" [ref=e214]
+              - cell "1110020260045" [ref=e215]
+              - cell "Strawberry Preserve - Big 450g SC/PWD" [ref=e216]:
+                - generic [ref=e217]:
+                  - generic [ref=e218]: Strawberry Preserve - Big 450g
+                  - generic [ref=e219]: SC/PWD
+              - cell "BAGUIO STRW - ARIEL COD" [ref=e220]:
+                - generic [ref=e221]:
+                  - generic [ref=e222]: BAGUIO STRW - ARIEL
+                  - generic [ref=e223]: COD
+              - cell "₱85.00" [ref=e224]
+              - cell "₱220.00" [ref=e225]
+              - cell "₱180.00" [ref=e226]
+              - cell "₱170.00" [ref=e227]
+              - cell "6.00" [ref=e228]
+              - cell [ref=e230]:
+                - generic [ref=e231]:
+                  - button "Edit" [ref=e232]
+                  - button "Delete Strawberry Preserve - Big 450g" [ref=e236]
+            - row [ref=e240] [cursor=pointer]:
+              - cell "E" [ref=e241]
+              - cell "1110020260038" [ref=e242]
+              - cell "Strawberry Preserve - Small 230g SC/PWD" [ref=e243]:
+                - generic [ref=e244]:
+                  - generic [ref=e245]: Strawberry Preserve - Small 230g
+                  - generic [ref=e246]: SC/PWD
+              - cell "BAGUIO STRW - ARIEL COD" [ref=e247]:
+                - generic [ref=e248]:
+                  - generic [ref=e249]: BAGUIO STRW - ARIEL
+                  - generic [ref=e250]: COD
+              - cell "₱55.00" [ref=e251]
+              - cell "₱150.00" [ref=e252]
+              - cell "₱130.00" [ref=e253]
+              - cell "₱120.00" [ref=e254]
+              - cell "34.00" [ref=e255]
+              - cell [ref=e257]:
+                - generic [ref=e258]:
+                  - button "Edit" [ref=e259]
+                  - button "Delete Strawberry Preserve - Small 230g" [ref=e263]
+            - row [ref=e267] [cursor=pointer]:
+              - cell "E" [ref=e268]
+              - cell "4897122221859" [ref=e269]
+              - cell "Bren Raphaels Ube Halaya Jam 450g SC/PWD" [ref=e270]:
+                - generic [ref=e271]:
+                  - generic [ref=e272]: Bren Raphaels Ube Halaya Jam 450g
+                  - generic [ref=e273]: SC/PWD
+              - cell "BREN RAPHAELS UBE COD" [ref=e274]:
+                - generic [ref=e275]:
+                  - generic [ref=e276]: BREN RAPHAELS UBE
+                  - generic [ref=e277]: COD
+              - cell "₱180.00" [ref=e278]
+              - cell "₱250.00" [ref=e279]
+              - cell "₱220.00" [ref=e280]
+              - cell "₱215.00" [ref=e281]
+              - cell "22.00" [ref=e282]
+              - cell [ref=e284]:
+                - generic [ref=e285]:
+                  - button "Edit" [ref=e286]
+                  - button "Delete Bren Raphaels Ube Halaya Jam 450g" [ref=e290]
+            - row [ref=e294] [cursor=pointer]:
+              - cell "E" [ref=e295]
+              - cell "480016027527" [ref=e296]
+              - cell "Rodillas Yema Cake Original Box SC/PWD" [ref=e297]:
+                - generic [ref=e298]:
+                  - generic [ref=e299]: Rodillas Yema Cake Original Box
+                  - generic [ref=e300]: SC/PWD
+              - cell "RODILLAS CAKE COD" [ref=e301]:
+                - generic [ref=e302]:
+                  - generic [ref=e303]: RODILLAS CAKE
+                  - generic [ref=e304]: COD
+              - cell "₱220.00" [ref=e305]
+              - cell "₱320.00" [ref=e306]
+              - cell "₱280.00" [ref=e307]
+              - cell "₱270.00" [ref=e308]
+              - cell "8.00" [ref=e309]
+              - cell [ref=e311]:
+                - generic [ref=e312]:
+                  - button "Edit" [ref=e313]
+                  - button "Delete Rodillas Yema Cake Original Box" [ref=e317]
+            - row [ref=e321] [cursor=pointer]:
+              - cell "E" [ref=e322]
+              - cell "480016027528" [ref=e323]
+              - cell "Sam Leche Flan Special Llanera SC/PWD" [ref=e324]:
+                - generic [ref=e325]:
+                  - generic [ref=e326]: Sam Leche Flan Special Llanera
+                  - generic [ref=e327]: SC/PWD
+              - cell "SAM LECHE FLAN CONS" [ref=e328]:
+                - generic [ref=e329]:
+                  - generic [ref=e330]: SAM LECHE FLAN
+                  - generic [ref=e331]: CONS
+              - cell "₱90.00" [ref=e332]
+              - cell "₱140.00" [ref=e333]
+              - cell "₱115.00" [ref=e334]
+              - cell "₱110.00" [ref=e335]
+              - cell "17.00" [ref=e336]
+              - cell [ref=e338]:
+                - generic [ref=e339]:
+                  - button "Edit" [ref=e340]
+                  - button "Delete Sam Leche Flan Special Llanera" [ref=e344]
+            - row [ref=e348] [cursor=pointer]:
+              - cell "E" [ref=e349]
+              - cell "4809015610015" [ref=e350]
+              - cell "Sunshine's BreadMart Butter Biscocho SC/PWD" [ref=e351]:
+                - generic [ref=e352]:
+                  - generic [ref=e353]: Sunshine's BreadMart Butter Biscocho
+                  - generic [ref=e354]: SC/PWD
+              - cell "STA ROSA - BALIBAGO COD" [ref=e355]:
+                - generic [ref=e356]:
+                  - generic [ref=e357]: STA ROSA - BALIBAGO
+                  - generic [ref=e358]: COD
+              - cell "₱92.00" [ref=e359]
+              - cell "₱160.00" [ref=e360]
+              - cell "₱140.00" [ref=e361]
+              - cell "₱135.00" [ref=e362]
+              - cell "18.00" [ref=e363]
+              - cell [ref=e365]:
+                - generic [ref=e366]:
+                  - button "Edit" [ref=e367]
+                  - button "Delete Sunshine's BreadMart Butter Biscocho" [ref=e371]
+            - row [ref=e375] [cursor=pointer]:
+              - cell "E" [ref=e376]
+              - cell "4800365100416" [ref=e377]
+              - cell "Super Crunch / Cheddar Cheese Puffs SC/PWD" [ref=e378]:
+                - generic [ref=e379]:
+                  - generic [ref=e380]: Super Crunch / Cheddar Cheese Puffs
+                  - generic [ref=e381]: SC/PWD
+              - cell "STA ROSA - BALIBAGO COD" [ref=e382]:
+                - generic [ref=e383]:
+                  - generic [ref=e384]: STA ROSA - BALIBAGO
+                  - generic [ref=e385]: COD
+              - cell "₱83.00" [ref=e386]
+              - cell "₱150.00" [ref=e387]
+              - cell "₱130.00" [ref=e388]
+              - cell "₱125.00" [ref=e389]
+              - cell "4.00" [ref=e390]
+              - cell [ref=e392]:
+                - generic [ref=e393]:
+                  - button "Edit" [ref=e394]
+                  - button "Delete Super Crunch / Cheddar Cheese Puffs" [ref=e398]
+            - row [ref=e402] [cursor=pointer]:
+              - cell "E" [ref=e403]
+              - cell "202601200043" [ref=e404]
+              - cell "Little Maria Tagaytay Boat Tart Box SC/PWD" [ref=e405]:
+                - generic [ref=e406]:
+                  - generic [ref=e407]: Little Maria Tagaytay Boat Tart Box
+                  - generic [ref=e408]: SC/PWD
+              - cell "LITTLE MARIA CONS" [ref=e409]:
+                - generic [ref=e410]:
+                  - generic [ref=e411]: LITTLE MARIA
+                  - generic [ref=e412]: CONS
+              - cell "₱115.00" [ref=e413]
+              - cell "₱175.00" [ref=e414]
+              - cell "₱150.00" [ref=e415]
+              - cell "₱145.00" [ref=e416]
+              - cell "6.00" [ref=e417]
+              - cell [ref=e419]:
+                - generic [ref=e420]:
+                  - button "Edit" [ref=e421]
+                  - button "Delete Little Maria Tagaytay Boat Tart Box" [ref=e425]
+            - row [ref=e429] [cursor=pointer]:
+              - cell "E" [ref=e430]
+              - cell "14806529980327" [ref=e431]
+              - cell "Workers Blend / Barako 5-in-1 Coffee SC/PWD" [ref=e432]:
+                - generic [ref=e433]:
+                  - generic [ref=e434]: Workers Blend / Barako 5-in-1 Coffee
+                  - generic [ref=e435]: SC/PWD
+              - cell "LANDERS STORE COD" [ref=e436]:
+                - generic [ref=e437]:
+                  - generic [ref=e438]: LANDERS STORE
+                  - generic [ref=e439]: COD
+              - cell "₱150.00" [ref=e440]
+              - cell "₱210.00" [ref=e441]
+              - cell "₱185.00" [ref=e442]
+              - cell "₱180.00" [ref=e443]
+              - cell "7.00" [ref=e444]
+              - cell [ref=e446]:
+                - generic [ref=e447]:
+                  - button "Edit" [ref=e448]
+                  - button "Delete Workers Blend / Barako 5-in-1 Coffee" [ref=e452]
+            - row [ref=e456] [cursor=pointer]:
+              - cell "V" [ref=e457]
+              - cell "14800016027526" [ref=e458]
+              - cell "C2 Apple 230ML Solo Bottle" [ref=e459]
+              - cell "PUREGOLD STORE COD" [ref=e462]:
+                - generic [ref=e463]:
+                  - generic [ref=e464]: PUREGOLD STORE
+                  - generic [ref=e465]: COD
+              - cell "₱15.00" [ref=e466]
+              - cell "₱25.00" [ref=e467]
+              - cell "₱20.00" [ref=e468]
+              - cell "₱19.00" [ref=e469]
+              - cell "12.00" [ref=e470]
+              - cell [ref=e472]:
+                - generic [ref=e473]:
+                  - button "Edit" [ref=e474]
+                  - button "Delete C2 Apple 230ML Solo Bottle" [ref=e478]
+            - row [ref=e482] [cursor=pointer]:
+              - cell "V" [ref=e483]
+              - cell "4801981118502" [ref=e484]
+              - cell "COKE MISMO 290ML PET" [ref=e485]
+              - cell "PUREGOLD STORE COD" [ref=e488]:
+                - generic [ref=e489]:
+                  - generic [ref=e490]: PUREGOLD STORE
+                  - generic [ref=e491]: COD
+              - cell "₱14.00" [ref=e492]
+              - cell "₱22.00" [ref=e493]
+              - cell "₱18.00" [ref=e494]
+              - cell "₱17.00" [ref=e495]
+              - cell "10.00" [ref=e496]
+              - cell [ref=e498]:
+                - generic [ref=e499]:
+                  - button "Edit" [ref=e500]
+                  - button "Delete COKE MISMO 290ML PET" [ref=e504]
+            - row [ref=e508] [cursor=pointer]:
+              - cell "V" [ref=e509]
+              - cell "4801981299362" [ref=e510]
+              - cell "ROYAL MISMO 290ML PET" [ref=e511]
+              - cell "PUREGOLD STORE COD" [ref=e514]:
+                - generic [ref=e515]:
+                  - generic [ref=e516]: PUREGOLD STORE
+                  - generic [ref=e517]: COD
+              - cell "₱14.00" [ref=e518]
+              - cell "₱22.00" [ref=e519]
+              - cell "₱18.00" [ref=e520]
+              - cell "₱17.00" [ref=e521]
+              - cell "12.00" [ref=e522]
+              - cell [ref=e524]:
+                - generic [ref=e525]:
+                  - button "Edit" [ref=e526]
+                  - button "Delete ROYAL MISMO 290ML PET" [ref=e530]
+            - row [ref=e534] [cursor=pointer]:
+              - cell "V" [ref=e535]
+              - cell "4801981118601" [ref=e536]
+              - cell "SPRITE MISMO 290ML PET" [ref=e537]
+              - cell "PUREGOLD STORE COD" [ref=e540]:
+                - generic [ref=e541]:
+                  - generic [ref=e542]: PUREGOLD STORE
+                  - generic [ref=e543]: COD
+              - cell "₱14.00" [ref=e544]
+              - cell "₱22.00" [ref=e545]
+              - cell "₱18.00" [ref=e546]
+              - cell "₱17.00" [ref=e547]
+              - cell "12.00" [ref=e548]
+              - cell [ref=e550]:
+                - generic [ref=e551]:
+                  - button "Edit" [ref=e552]
+                  - button "Delete SPRITE MISMO 290ML PET" [ref=e556]
+        - generic [ref=e560]:
+          - generic [ref=e561]:
+            - generic [ref=e562]: 79 Total SKUs
+            - generic [ref=e563]: •
+            - generic [ref=e564]:
+              - generic [ref=e565]: "Total Capital (Cost):"
+              - generic [ref=e566]: ₱95,983.46
+            - generic [ref=e567]: •
+            - generic [ref=e568]:
+              - generic [ref=e569]: "Total Selling Value:"
+              - generic [ref=e570]: ₱155,530.00
+          - generic [ref=e571]:
+            - generic [ref=e572]: Alt + E Edit Price
+            - generic [ref=e573]: "|"
+            - generic [ref=e574]: F2 Physical Count
+            - generic [ref=e575]: "|"
+            - generic [ref=e576]: "DB: powerpos"
+  - alert [ref=e577]

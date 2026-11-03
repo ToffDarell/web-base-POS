@@ -1,0 +1,129 @@
+- generic [ref=e1]:
+  - alert [ref=e174]
+  - generic [ref=e229]:
+    - banner [ref=e230]:
+      - generic [ref=e231]:
+        - generic [ref=e237]:
+          - generic [ref=e238]: POS REGISTER • CASH SALES
+          - generic [ref=e239]: ₱ 165.00
+        - button "RETAIL MODE (F11)" [ref=e240] [cursor=pointer]
+      - generic [ref=e245]:
+        - generic [ref=e246]:
+          - generic [ref=e247]: PASARABU
+          - generic [ref=e248]: House of Pasalubong
+        - button "Switch to Dark Mode" [ref=e249] [cursor=pointer]:
+          - generic [ref=e256]: Light
+        - link "BACK END" [ref=e257] [cursor=pointer]:
+          - /url: /
+    - generic [ref=e261]:
+      - generic [ref=e262]:
+        - generic [ref=e263]:
+          - generic [ref=e264]: "#"
+          - generic [ref=e265]: QTY
+          - generic [ref=e266]: UOM
+          - generic [ref=e267]: BARCODE
+          - generic [ref=e268]: DESCRIPTION
+          - generic [ref=e269]: PRICE
+          - generic [ref=e270]: AMOUNT
+        - generic [ref=e272] [cursor=pointer]:
+          - generic [ref=e273]: "1"
+          - generic [ref=e274]: "1"
+          - generic [ref=e275]: pcs
+          - generic [ref=e276]: "5510020260018"
+          - generic [ref=e277]: EL RIMMS ISAW SPECIAL
+          - generic [ref=e278]: "165.00"
+          - generic [ref=e279]: ₱ 165.00
+        - generic [ref=e281]:
+          - generic [ref=e282]:
+            - text: "Gross Subtotal:"
+            - generic [ref=e283]: ₱ 165.00
+          - generic [ref=e284]:
+            - text: "Discount:"
+            - generic [ref=e285]: "-₱ 0.00"
+          - generic [ref=e286]:
+            - text: "12% VAT:"
+            - generic [ref=e287]: ₱ 17.68
+          - generic [ref=e288]: "Items: 1"
+      - generic [ref=e289]:
+        - generic [ref=e290]:
+          - generic [ref=e291]: WALK-IN
+          - button "CHANGE" [ref=e298] [cursor=pointer]
+        - generic [ref=e299]:
+          - button "7" [ref=e300] [cursor=pointer]
+          - button "8" [ref=e301] [cursor=pointer]
+          - button "9" [ref=e302] [cursor=pointer]
+          - button "C" [ref=e303] [cursor=pointer]
+          - button "4" [ref=e304] [cursor=pointer]
+          - button "5" [ref=e305] [cursor=pointer]
+          - button "6" [ref=e306] [cursor=pointer]
+          - button "/" [ref=e307] [cursor=pointer]
+          - button "1" [ref=e308] [cursor=pointer]
+          - button "2" [ref=e309] [cursor=pointer]
+          - button "3" [ref=e310] [cursor=pointer]
+          - button "0" [ref=e311] [cursor=pointer]
+        - generic [ref=e312]:
+          - button "SUBTOTAL (F7)" [ref=e313] [cursor=pointer]
+          - button "SEARCH F4" [ref=e317] [cursor=pointer]
+          - button "WSALE F11" [ref=e322] [cursor=pointer]
+          - button "EDIT QTY F8" [ref=e327] [cursor=pointer]
+          - button "DISCOUNT (SC)" [ref=e333] [cursor=pointer]
+          - button "DELETE F6" [ref=e339] [cursor=pointer]
+          - button "VOID TRANS" [ref=e344] [cursor=pointer]
+          - button "X READING F12" [ref=e348] [cursor=pointer]
+          - button "CASH DRAWER" [ref=e354] [cursor=pointer]
+    - generic [ref=e358]:
+      - generic [ref=e359]:
+        - textbox "SCAN BARCODE (or type and press Enter)..." [ref=e361]
+        - button "ENTER" [ref=e362] [cursor=pointer]
+      - button "SUSPEND F2" [ref=e363] [cursor=pointer]
+      - button "RESUME F3" [ref=e367] [cursor=pointer]
+      - button "LINE SC/PWD" [ref=e372] [cursor=pointer]
+      - button "CASH IN" [ref=e377] [cursor=pointer]
+    - contentinfo [ref=e381]:
+      - generic [ref=e382]:
+        - generic [ref=e383]: "CASHIER: CASHIER2"
+        - generic [ref=e384]: "DATE: 10/28/2026"
+        - generic [ref=e385]: "TIME: 10:19:12 PM"
+        - generic [ref=e386]: "TRANS#: 000000000023"
+      - generic [ref=e387]:
+        - generic [ref=e388]: POS ONLINE
+        - generic [ref=e391]: RETAIL
+    - generic [ref=e393]:
+      - generic [ref=e394]:
+        - heading "Tender & Payment" [level=3] [ref=e399]
+        - button [ref=e400] [cursor=pointer]
+      - generic [ref=e404]:
+        - generic [ref=e405]: Total Payable Amount
+        - generic [ref=e406]: ₱ 165.00
+      - generic [ref=e407]:
+        - button "CASH" [ref=e408] [cursor=pointer]
+        - button "GCASH" [ref=e412] [cursor=pointer]
+        - button "MAYA" [ref=e416] [cursor=pointer]
+        - button "CARD" [ref=e420] [cursor=pointer]
+      - generic [ref=e424]:
+        - generic [ref=e425]:
+          - generic [ref=e426]: GCASH • INSTAPAY QRPH
+          - generic [ref=e427]:
+            - img "GCASH Merchant QR Code" [ref=e429]
+            - generic [ref=e438]: PASARABU HOUSE OF PASALUBONG
+            - generic [ref=e439]: "GCash Merchant: 0917-882-4500"
+          - generic [ref=e440]:
+            - generic [ref=e441]: "GCASH Ref / Approval # (Optional)"
+            - textbox "Last 6 digits of Ref#" [ref=e442]
+        - generic [ref=e443]:
+          - generic [ref=e444]:
+            - generic [ref=e445]: Quick Tender Presets
+            - generic [ref=e446]:
+              - button "Exact (₱165)" [ref=e447] [cursor=pointer]
+              - button "₱200" [active] [ref=e448] [cursor=pointer]
+              - button "₱500" [ref=e449] [cursor=pointer]
+              - button "₱1000" [ref=e450] [cursor=pointer]
+          - generic [ref=e451]:
+            - text: GCASH Received (₱)
+            - spinbutton "0.00" [ref=e452]: "200"
+          - generic [ref=e453]:
+            - generic [ref=e454]: "Change Due:"
+            - generic [ref=e455]: ₱ 35.00
+      - generic [ref=e456]:
+        - button "Cancel" [ref=e457]
+        - button "CONFIRM & PRINT RECEIPT" [ref=e458]

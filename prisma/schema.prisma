@@ -1,0 +1,410 @@
+// This is your Prisma schema file for Pasarabu - House of Pasalubong POS & Consignment Platform
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN       // Store Owner (all branches, gross profits, system settings)
+  MANAGER     // Branch Supervisor (overrides, void approval, X/Z reading approval)
+  CASHIER     // Front-Counter Register (scan, cart, tender, SC/PWD)
+  INVENTORY   // Stock Clerk (receiving deliveries, pullouts, counts)
+  SUPPLIER    // External Consignment Vendor (shelf stock, units sold, payouts)
+}
+
+enum SupplierTerms {
+  COD         // Cash on Delivery (outright purchase)
+  CONS        // Consignment (paid only when sold)
+}
+
+enum OrderStatus {
+  COMPLETED
+  SUSPENDED
+  VOIDED
+  RETURNED
+}
+
+enum PricingTier {
+  RETAIL
+  WHOLESALE
+  WHOLESALE_DISC
+  SPECIAL
+}
+
+enum PaymentMethod {
+  CASH
+  GCASH
+  MAYA
+  CREDIT_CARD
+  CHARGE_ACCOUNT
+}
+
+enum DiscountType {
+  NONE
+  SENIOR      // 20% + VAT Exempt
+  PWD         // 20% + VAT Exempt
+  REGULAR
+  LINE_ITEM
+}
+
+enum ShiftStatus {
+  OPEN
+  CLOSED
+}
+
+enum PulloutReason {
+  EXPIRED
+  BAD_ORDER
+  STORE_RECALL
+}
+
+// ----------------------------------------------------------------------------
+// 1. STORE & USER ENTITIES
+// ----------------------------------------------------------------------------
+
+model Branch {
+  id              String             @id @default(cuid())
+  code            String             @unique // e.g. "BRANCH-01"
+  name            String             // e.g. "Pasarabu - Main Branch"
+  address         String?
+  phone           String?
+  tinNo           String?            // BIR TIN
+  permitNo        String?            // BIR POS Permit
+  minNo           String?            // Machine Identification Number
+  serialNo        String?
+  isActive        Boolean            @default(true)
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  users           User[]
+  inventory       InventoryBalance[]
+  shifts          Shift[]
+  orders          Order[]
+  receivings      ReceivingDelivery[]
+  pullouts        Pullout[]
+  settlements     ConsignmentSettlement[]
+}
+
+model User {
+  id              String             @id @default(cuid())
+  username        String             @unique
+  email           String?            @unique
+  passwordHash    String
+  fullName        String
+  role            Role               @default(CASHIER)
+  pinCode         String?            // 4-6 digit supervisor override PIN
+  isActive        Boolean            @default(true)
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  branchId        String?
+  branch          Branch?            @relation(fields: [branchId], references: [id])
+
+  supplierId      String?
+  supplier        Supplier?          @relation(fields: [supplierId], references: [id])
+
+  shifts          Shift[]            @relation("CashierShifts")
+  approvedShifts  Shift[]            @relation("ManagerApprovedShifts")
+  orders          Order[]            @relation("CashierOrders")
+  voidedOrders    Order[]            @relation("SupervisorVoidedOrders")
+  receivings      ReceivingDelivery[]
+}
+
+// ----------------------------------------------------------------------------
+// 2. SUPPLIERS & CONSIGNMENT
+// ----------------------------------------------------------------------------
+
+model Supplier {
+  id              String             @id @default(cuid())
+  code            String             @unique // e.g. "2026001"
+  name            String             // e.g. "EL RIMMS", "BAGUIO STRW"
+  tinNo           String?
+  terms           SupplierTerms      @default(CONS)
+  contactPerson   String?
+  phone           String?
+  email           String?
+  address         String?
+  isActive        Boolean            @default(true)
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  users           User[]
+  products        Product[]
+  receivings      ReceivingDelivery[]
+  pullouts        Pullout[]
+  settlements     ConsignmentSettlement[]
+}
+
+// ----------------------------------------------------------------------------
+// 3. PRODUCTS & INVENTORY
+// ----------------------------------------------------------------------------
+
+model Product {
+  id                String             @id @default(cuid())
+  barcode           String             @unique // e.g. "5510020260056"
+  itemCode          String?            // Internal legacy code
+  stickerName       String?            // Short sticker label
+  itemName          String             // e.g. "EL RIMMS CHICHARON BAGNET"
+  genericName       String?
+  uom               String             @default("pcs") // pcs, box, pouch, kg
+  department        String?            // Snacks, Delicacies, Beverages
+  division          String?
+  brand             String?
+  section           String?
+
+  // 4 Pricing Tiers from Legacy POS Master List
+  retailPrice       Decimal            @db.Decimal(10, 2)
+  wholesalePrice    Decimal?           @db.Decimal(10, 2)
+  wholesaleDiscount Decimal?           @db.Decimal(5, 2) // % discount
+  specialPrice      Decimal?           @db.Decimal(10, 2)
+
+  // Cost & Margin
+  unitCost          Decimal            @db.Decimal(10, 2) // Supplier agreed cost
+  markupPercent     Decimal?           @db.Decimal(5, 2)
+
+  // Operational Rules & Tags
+  minStockAlert     Int                @default(10)
+  qtyPerBox         Int?               @default(1)
+  isSeniorEligible  Boolean            @default(true) // SC / PWD 20% discount
+  isScaleTag        Boolean            @default(false)
+  isActive          Boolean            @default(true)
+
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  supplierId        String
+  supplier          Supplier           @relation(fields: [supplierId], references: [id])
+
+  inventoryBalances InventoryBalance[]
+  orderItems        OrderItem[]
+  receivingItems    ReceivingItem[]
+  pulloutItems      PulloutItem[]
+
+  @@index([barcode])
+  @@index([itemName])
+  @@index([supplierId])
+}
+
+model InventoryBalance {
+  id              String             @id @default(cuid())
+  branchId        String
+  productId       String
+  beginningQty    Decimal            @default(0) @db.Decimal(10, 2)
+  currentStock    Decimal            @default(0) @db.Decimal(10, 2)
+  lastPhysicalCount Decimal?         @db.Decimal(10, 2)
+  updatedAt       DateTime           @updatedAt
+
+  branch          Branch             @relation(fields: [branchId], references: [id])
+  product         Product            @relation(fields: [productId], references: [id])
+
+  @@unique([branchId, productId])
+}
+
+// ----------------------------------------------------------------------------
+// 4. SHIFTS, CASH DRAWER & BIR READINGS
+// ----------------------------------------------------------------------------
+
+model Shift {
+  id              String             @id @default(cuid())
+  registerNo      String             @default("COUNTER-1")
+  status          ShiftStatus        @default(OPEN)
+  openedAt        DateTime           @default(now())
+  closedAt        DateTime?
+
+  // Cash float & drops
+  openingFund     Decimal            @db.Decimal(10, 2) // Cash drawer start float
+  cashInTotal     Decimal            @default(0) @db.Decimal(10, 2)
+  cashOutTotal    Decimal            @default(0) @db.Decimal(10, 2)
+
+  // Reconciled amounts at closure
+  expectedCash    Decimal?           @db.Decimal(10, 2)
+  actualCashCount Decimal?           @db.Decimal(10, 2)
+  cashDiscrepancy Decimal?           @db.Decimal(10, 2) // Short / Over
+
+  // Sales totals
+  grossSales      Decimal            @default(0) @db.Decimal(10, 2)
+  netSales        Decimal            @default(0) @db.Decimal(10, 2)
+  vatAmount       Decimal            @default(0) @db.Decimal(10, 2)
+  vatExemptSales  Decimal            @default(0) @db.Decimal(10, 2)
+  discountTotal   Decimal            @default(0) @db.Decimal(10, 2)
+
+  xReadingNo      Int?               // Shift reading counter
+  zReadingNo      Int?               // End of day BIR reading
+
+  branchId        String
+  branch          Branch             @relation(fields: [branchId], references: [id])
+
+  cashierId       String
+  cashier         User               @relation("CashierShifts", fields: [cashierId], references: [id])
+
+  approvedById    String?
+  approvedBy      User?              @relation("ManagerApprovedShifts", fields: [approvedById], references: [id])
+
+  orders          Order[]
+}
+
+// ----------------------------------------------------------------------------
+// 5. TRANSACTIONS & SALES INVOICING
+// ----------------------------------------------------------------------------
+
+model Order {
+  id              String             @id @default(cuid())
+  orderNumber     String             @unique // e.g. "000000000023"
+  invoiceNumber   String?            // Official BIR SI#
+  status          OrderStatus        @default(COMPLETED)
+  pricingTier     PricingTier        @default(RETAIL)
+  createdAt       DateTime           @default(now())
+
+  // Subtotal & Discounts
+  subtotal        Decimal            @db.Decimal(10, 2)
+  discountType    DiscountType       @default(NONE)
+  discountAmount  Decimal            @default(0) @db.Decimal(10, 2)
+  scPwdIdNumber   String?            // Senior / PWD ID
+  customerName    String?            // Customer / Walk-in
+
+  // Tax breakdowns
+  vatableSales    Decimal            @default(0) @db.Decimal(10, 2)
+  vatExemptSales  Decimal            @default(0) @db.Decimal(10, 2)
+  vatAmount       Decimal            @default(0) @db.Decimal(10, 2)
+  totalAmount     Decimal            @db.Decimal(10, 2) // Net payable
+
+  // Tender & Payment
+  amountTendered  Decimal            @db.Decimal(10, 2)
+  changeAmount    Decimal            @default(0) @db.Decimal(10, 2)
+  paymentMethod   PaymentMethod      @default(CASH)
+  paymentRefNo    String?            // GCash / Card ref
+
+  // Referral / Tour Bus Agent
+  agentName       String?
+  agentCommission Decimal?           @db.Decimal(10, 2)
+
+  branchId        String
+  branch          Branch             @relation(fields: [branchId], references: [id])
+
+  shiftId         String
+  shift           Shift              @relation(fields: [shiftId], references: [id])
+
+  cashierId       String
+  cashier         User               @relation("CashierOrders", fields: [cashierId], references: [id])
+
+  supervisorId    String?            // If voided or price overridden
+  supervisor      User?              @relation("SupervisorVoidedOrders", fields: [supervisorId], references: [id])
+  voidReason      String?
+
+  items           OrderItem[]
+
+  @@index([orderNumber])
+  @@index([createdAt])
+  @@index([branchId])
+}
+
+model OrderItem {
+  id              String             @id @default(cuid())
+  orderId         String
+  productId       String
+  barcode         String
+  description     String
+  qty             Decimal            @db.Decimal(10, 2)
+  uom             String             @default("pcs")
+  unitCost        Decimal            @db.Decimal(10, 2) // Supplier cost at moment of sale
+  unitPrice       Decimal            @db.Decimal(10, 2) // Selling price applied
+  discountAmount  Decimal            @default(0) @db.Decimal(10, 2)
+  amount          Decimal            @db.Decimal(10, 2)
+
+  order           Order              @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product         Product            @relation(fields: [productId], references: [id])
+}
+
+// ----------------------------------------------------------------------------
+// 6. RECEIVING, PULLOUTS & CONSIGNMENT SETTLEMENTS
+// ----------------------------------------------------------------------------
+
+model ReceivingDelivery {
+  id              String             @id @default(cuid())
+  drNumber        String             // Supplier Delivery Receipt #
+  poNumber        String?            // Purchase Order #
+  receivedAt      DateTime           @default(now())
+  totalCost       Decimal            @db.Decimal(10, 2)
+  notes           String?
+
+  branchId        String
+  branch          Branch             @relation(fields: [branchId], references: [id])
+
+  supplierId      String
+  supplier        Supplier           @relation(fields: [supplierId], references: [id])
+
+  receivedById    String
+  receivedBy      User               @relation(fields: [receivedById], references: [id])
+
+  items           ReceivingItem[]
+}
+
+model ReceivingItem {
+  id              String             @id @default(cuid())
+  receivingId     String
+  productId       String
+  qtyReceived     Decimal            @db.Decimal(10, 2)
+  costPerUnit     Decimal            @db.Decimal(10, 2)
+  totalCost       Decimal            @db.Decimal(10, 2)
+
+  receiving       ReceivingDelivery  @relation(fields: [receivingId], references: [id], onDelete: Cascade)
+  product         Product            @relation(fields: [productId], references: [id])
+}
+
+model Pullout {
+  id              String             @id @default(cuid())
+  pulloutNumber   String             @unique // e.g. "PO-202610-001"
+  reason          PulloutReason      @default(EXPIRED)
+  notes           String?
+  createdAt       DateTime           @default(now())
+
+  branchId        String
+  branch          Branch             @relation(fields: [branchId], references: [id])
+
+  supplierId      String
+  supplier        Supplier           @relation(fields: [supplierId], references: [id])
+
+  items           PulloutItem[]
+}
+
+model PulloutItem {
+  id              String             @id @default(cuid())
+  pulloutId       String
+  productId       String
+  qty             Decimal            @db.Decimal(10, 2)
+  costPerUnit     Decimal            @db.Decimal(10, 2)
+  totalCost       Decimal            @db.Decimal(10, 2)
+
+  pullout         Pullout            @relation(fields: [pulloutId], references: [id], onDelete: Cascade)
+  product         Product            @relation(fields: [productId], references: [id])
+}
+
+model ConsignmentSettlement {
+  id                String           @id @default(cuid())
+  settlementNumber  String           @unique // e.g. "SETTLE-202610-01"
+  periodStart       DateTime
+  periodEnd         DateTime
+
+  totalUnitsSold    Decimal          @db.Decimal(10, 2)
+  grossAmount       Decimal          @db.Decimal(10, 2) // Units Sold * Supplier Cost
+  pulloutDeductions Decimal          @default(0) @db.Decimal(10, 2)
+  netPayoutDue      Decimal          @db.Decimal(10, 2)
+
+  isPaid            Boolean          @default(false)
+  paidAt            DateTime?
+  paymentReference  String?
+
+  branchId          String
+  branch            Branch           @relation(fields: [branchId], references: [id])
+
+  supplierId        String
+  supplier          Supplier         @relation(fields: [supplierId], references: [id])
+
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+}
