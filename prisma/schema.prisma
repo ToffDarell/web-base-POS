@@ -6,20 +6,32 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
 enum Role {
   ADMIN       // Store Owner (all branches, gross profits, system settings)
   MANAGER     // Branch Supervisor (overrides, void approval, X/Z reading approval)
   CASHIER     // Front-Counter Register (scan, cart, tender, SC/PWD)
-  INVENTORY   // Stock Clerk (receiving deliveries, pullouts, counts)
   SUPPLIER    // External Consignment Vendor (shelf stock, units sold, payouts)
 }
 
 enum SupplierTerms {
   COD         // Cash on Delivery (outright purchase)
   CONS        // Consignment (paid only when sold)
+}
+
+enum SupplierBranchScope {
+  ALL_BRANCHES
+  SELECTED_BRANCHES
+}
+
+enum SupplierPaymentTiming {
+  ON_DELIVERY
+  NET_DAYS
+  WEEKLY
+  BI_MONTHLY
+  PDC
+  CUSTOM
 }
 
 enum OrderStatus {
@@ -63,11 +75,84 @@ enum PulloutReason {
   STORE_RECALL
 }
 
+enum RestockRequestMode {
+  PRODUCT
+  CATEGORY
+  CUSTOM
+}
+
+enum RestockRequestStatus {
+  REQUESTED
+  PARTIAL
+  PLANNED
+  RECEIVED
+  DECLINED
+  CANCELLED
+}
+
+enum SupplierReplyCode {
+  OUT_OF_STOCK
+  NOT_AVAILABLE
+  PRICE_CHANGED
+  MIN_ORDER_NOT_MET
+  PARTIAL_AVAILABLE
+  OTHER
+}
+
+enum SupplierAvailability {
+  IN_STOCK
+  LOW_STOCK
+  OUT_OF_STOCK
+}
+
+enum CatalogApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum PayableStatus {
+  UNPAID
+  PARTIAL
+  PAID
+}
+
+enum SupplierPaymentMethod {
+  CASH
+  BANK_TRANSFER
+  GCASH
+  CHECK_PDC
+}
+
+enum DeliveryPlanStatus {
+  PLANNED
+  RECEIVED
+  CANCELLED
+}
+
+enum NotificationKind {
+  RESTOCK_REQUEST
+  RESTOCK_DECLINED
+  RESTOCK_REPLIED
+  DELIVERY_PLANNED
+  DELIVERY_RECEIVED
+  CATALOG_SUBMITTED
+  CATALOG_REVIEWED
+  PAYABLE_PAID
+  PULLOUT_LOGGED
+}
+
+enum NotificationTarget {
+  STORE
+  SUPPLIER
+}
+
 // ----------------------------------------------------------------------------
 // 1. STORE & USER ENTITIES
 // ----------------------------------------------------------------------------
 
 model Branch {
+  supplierBranches SupplierBranch[]
   id              String             @id @default(cuid())
   code            String             @unique // e.g. "BRANCH-01"
   name            String             // e.g. "Pasarabu - Main Branch"
@@ -88,6 +173,12 @@ model Branch {
   receivings      ReceivingDelivery[]
   pullouts        Pullout[]
   settlements     ConsignmentSettlement[]
+  restockRequests RestockRequest[]
+  deliveryPlans   DeliveryPlan[]
+  notifications   Notification[]
+  payables        SupplierPayable[]
+  zReadings       ZReading[]
+  restockAudits   RestockAuditEvent[]
 }
 
 model User {
@@ -97,7 +188,7 @@ model User {
   passwordHash    String
   fullName        String
   role            Role               @default(CASHIER)
-  pinCode         String?            // 4-6 digit supervisor override PIN
+  sessions        AccountSession[]
   isActive        Boolean            @default(true)
   createdAt       DateTime           @default(now())
   updatedAt       DateTime           @updatedAt
@@ -110,9 +201,16 @@ model User {
 
   shifts          Shift[]            @relation("CashierShifts")
   approvedShifts  Shift[]            @relation("ManagerApprovedShifts")
+  cashMovements   ShiftCashMovement[]
+  zReadings       ZReading[]         @relation("GeneratedZReadings")
+  restockAudits   RestockAuditEvent[]
   orders          Order[]            @relation("CashierOrders")
-  voidedOrders    Order[]            @relation("SupervisorVoidedOrders")
-  receivings      ReceivingDelivery[]
+  voidedOrders     Order[]            @relation("SupervisorVoidedOrders")
+  receivings       ReceivingDelivery[]
+  restockRequests   RestockRequest[]   @relation("RequestedRestocks")
+  deliveryPlans     DeliveryPlan[]     @relation("CreatedDeliveryPlans")
+  notificationReads NotificationRead[]
+  supplierPayments  SupplierPayment[]  @relation("RecordedSupplierPayments")
 }
 
 // ----------------------------------------------------------------------------
@@ -120,6 +218,11 @@ model User {
 // ----------------------------------------------------------------------------
 
 model Supplier {
+  branchScope SupplierBranchScope @default(ALL_BRANCHES)
+  branches SupplierBranch[]
+  paymentTiming SupplierPaymentTiming @default(ON_DELIVERY)
+  paymentNetDays Int?
+  paymentTermsNote String?
   id              String             @id @default(cuid())
   code            String             @unique // e.g. "2026001"
   name            String             // e.g. "EL RIMMS", "BAGUIO STRW"
@@ -138,6 +241,21 @@ model Supplier {
   receivings      ReceivingDelivery[]
   pullouts        Pullout[]
   settlements     ConsignmentSettlement[]
+  restockRequests RestockRequest[]
+  deliveryPlans   DeliveryPlan[]
+  notifications   Notification[]
+  catalogItems    SupplierCatalogItem[]
+  payables        SupplierPayable[]
+  restockAudits   RestockAuditEvent[]
+}
+
+model SupplierBranch {
+  supplierId String
+  branchId String
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  @@id([supplierId, branchId])
+  @@index([branchId])
 }
 
 // ----------------------------------------------------------------------------
@@ -151,7 +269,8 @@ model Product {
   stickerName       String?            // Short sticker label
   itemName          String             // e.g. "EL RIMMS CHICHARON BAGNET"
   genericName       String?
-  uom               String             @default("pcs") // pcs, box, pouch, kg
+  uom               String             @default("pcs") // Selling unit: pcs, bottle, pouch, kg, pack
+  restockUom        String?            // Supplier delivery / restock unit: pack, box, case, sack
   department        String?            // Snacks, Delicacies, Beverages
   division          String?
   brand             String?
@@ -162,6 +281,7 @@ model Product {
   wholesalePrice    Decimal?           @db.Decimal(10, 2)
   wholesaleDiscount Decimal?           @db.Decimal(5, 2) // % discount
   specialPrice      Decimal?           @db.Decimal(10, 2)
+  packPrice         Decimal?           @db.Decimal(10, 2) // Optional selling price when sold by full restock pack/box
 
   // Cost & Margin
   unitCost          Decimal            @db.Decimal(10, 2) // Supplier agreed cost
@@ -180,10 +300,13 @@ model Product {
   supplierId        String
   supplier          Supplier           @relation(fields: [supplierId], references: [id])
 
-  inventoryBalances InventoryBalance[]
-  orderItems        OrderItem[]
-  receivingItems    ReceivingItem[]
-  pulloutItems      PulloutItem[]
+  inventoryBalances  InventoryBalance[]
+  orderItems         OrderItem[]
+  receivingItems     ReceivingItem[]
+  pulloutItems       PulloutItem[]
+  restockItems       RestockRequestItem[]
+  deliveryPlanItems  DeliveryPlanItem[]
+  catalogItems       SupplierCatalogItem[]
 
   @@index([barcode])
   @@index([itemName])
@@ -232,6 +355,15 @@ model Shift {
   vatAmount       Decimal            @default(0) @db.Decimal(10, 2)
   vatExemptSales  Decimal            @default(0) @db.Decimal(10, 2)
   discountTotal   Decimal            @default(0) @db.Decimal(10, 2)
+  voidCount       Int                @default(0)
+  voidTotal       Decimal            @default(0) @db.Decimal(10, 2)
+  returnCount     Int                @default(0)
+  returnTotal     Decimal            @default(0) @db.Decimal(10, 2)
+  firstSiNumber   String?
+  lastSiNumber    String?
+  denominationJson String?           // JSON snapshot of Philippine Peso coin/bill counts
+  paymentBreakdownJson String?       // JSON snapshot of totals per payment method
+  closingNotes    String?
 
   xReadingNo      Int?               // Shift reading counter
   zReadingNo      Int?               // End of day BIR reading
@@ -246,6 +378,62 @@ model Shift {
   approvedBy      User?              @relation("ManagerApprovedShifts", fields: [approvedById], references: [id])
 
   orders          Order[]
+  cashMovements   ShiftCashMovement[]
+
+  @@index([branchId, status, openedAt])
+  @@index([cashierId, status])
+}
+
+model ShiftCashMovement {
+  id          String   @id @default(cuid())
+  shiftId     String
+  type        String   // "CASH_IN" | "CASH_OUT"
+  amount      Decimal  @db.Decimal(10, 2)
+  reason      String
+  createdById String
+  createdAt   DateTime @default(now())
+
+  shift       Shift    @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  createdBy   User     @relation(fields: [createdById], references: [id])
+
+  @@index([shiftId, createdAt])
+}
+
+model ZReading {
+  id                   String   @id @default(cuid())
+  zReadingNo           Int
+  businessDate         String   // YYYY-MM-DD (Asia/Manila)
+  registerNo           String   @default("COUNTER-1")
+  firstSiNumber        String?
+  lastSiNumber         String?
+  shiftCount           Int      @default(0)
+  transactionCount     Int      @default(0)
+  grossSales           Decimal  @default(0) @db.Decimal(10, 2)
+  discountTotal        Decimal  @default(0) @db.Decimal(10, 2)
+  voidCount            Int      @default(0)
+  voidTotal            Decimal  @default(0) @db.Decimal(10, 2)
+  returnCount          Int      @default(0)
+  returnTotal          Decimal  @default(0) @db.Decimal(10, 2)
+  netSales             Decimal  @default(0) @db.Decimal(10, 2)
+  vatableSales         Decimal  @default(0) @db.Decimal(10, 2)
+  vatExemptSales       Decimal  @default(0) @db.Decimal(10, 2)
+  vatAmount            Decimal  @default(0) @db.Decimal(10, 2)
+  previousGrandTotal   Decimal  @default(0) @db.Decimal(12, 2)
+  newGrandTotal        Decimal  @default(0) @db.Decimal(12, 2)
+  cashVarianceTotal    Decimal  @default(0) @db.Decimal(10, 2)
+  paymentBreakdownJson String?
+  notes                String?
+  createdAt            DateTime @default(now())
+
+  branchId             String
+  branch               Branch   @relation(fields: [branchId], references: [id])
+
+  generatedById        String
+  generatedBy          User     @relation("GeneratedZReadings", fields: [generatedById], references: [id])
+
+  @@unique([branchId, zReadingNo])
+  @@unique([branchId, businessDate])
+  @@index([branchId, createdAt])
 }
 
 // ----------------------------------------------------------------------------
@@ -292,9 +480,12 @@ model Order {
   cashierId       String
   cashier         User               @relation("CashierOrders", fields: [cashierId], references: [id])
 
-  supervisorId    String?            // If voided or price overridden
+  supervisorId    String?            // If voided or price/VAT overridden
   supervisor      User?              @relation("SupervisorVoidedOrders", fields: [supervisorId], references: [id])
   voidReason      String?
+  voidedAt        DateTime?
+  isVatExemptOverride Boolean        @default(false)
+  vatOverrideReason   String?
 
   items           OrderItem[]
 
@@ -310,11 +501,16 @@ model OrderItem {
   barcode         String
   description     String
   qty             Decimal            @db.Decimal(10, 2)
+  baseQty         Decimal?           @db.Decimal(10, 2) // Inventory units deducted in Product.uom (qty * pack multiplier)
   uom             String             @default("pcs")
-  unitCost        Decimal            @db.Decimal(10, 2) // Supplier cost at moment of sale
-  unitPrice       Decimal            @db.Decimal(10, 2) // Selling price applied
-  discountAmount  Decimal            @default(0) @db.Decimal(10, 2)
-  amount          Decimal            @db.Decimal(10, 2)
+  unitCost            Decimal            @db.Decimal(10, 2) // Supplier cost at moment of sale
+  originalUnitPrice   Decimal?           @db.Decimal(10, 2) // Catalog price before supervisor override
+  unitPrice           Decimal            @db.Decimal(10, 2) // Selling price applied
+  isPriceOverridden   Boolean            @default(false)
+  priceOverrideReason String?
+  isVatExempt         Boolean            @default(false)
+  discountAmount      Decimal            @default(0) @db.Decimal(10, 2)
+  amount              Decimal            @db.Decimal(10, 2)
 
   order           Order              @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product         Product            @relation(fields: [productId], references: [id])
@@ -342,6 +538,9 @@ model ReceivingDelivery {
   receivedBy      User               @relation(fields: [receivedById], references: [id])
 
   items           ReceivingItem[]
+  deliveryPlans   DeliveryPlan[]
+  payables        SupplierPayable[]
+  restockAudits   RestockAuditEvent[]
 }
 
 model ReceivingItem {
@@ -351,6 +550,8 @@ model ReceivingItem {
   qtyReceived     Decimal            @db.Decimal(10, 2)
   costPerUnit     Decimal            @db.Decimal(10, 2)
   totalCost       Decimal            @db.Decimal(10, 2)
+  expiryDate      DateTime?
+  batchNo         String?
 
   receiving       ReceivingDelivery  @relation(fields: [receivingId], references: [id], onDelete: Cascade)
   product         Product            @relation(fields: [productId], references: [id])
@@ -407,4 +608,267 @@ model ConsignmentSettlement {
 
   createdAt         DateTime         @default(now())
   updatedAt         DateTime         @updatedAt
+}
+
+model AccountSession {
+  tokenHash String @id
+  userId String
+  expiresAt DateTime
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model AccountAttempt {
+  key String @id
+  count Int
+  expiresAt DateTime
+}
+
+model AccountAudit {
+  id String @id @default(cuid())
+  actorId String
+  targetId String
+  action String
+  createdAt DateTime @default(now())
+  @@index([targetId, createdAt])
+}
+
+model ProductCategory {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+// ----------------------------------------------------------------------------
+// 7. RESTOCK REQUESTS, PLANNED DELIVERIES & NOTIFICATIONS
+// ----------------------------------------------------------------------------
+
+model RestockRequest {
+  id                String               @id @default(cuid())
+  requestNumber     String               @unique // e.g. "REQ-202611-001"
+  mode              RestockRequestMode   @default(PRODUCT)
+  categoryName      String?
+  customItemName    String?
+  customQty         Decimal?             @db.Decimal(10, 2)
+  customUom         String?
+  neededByDate      DateTime?
+  notes             String?
+  supplierReply     String?
+  supplierReplyCode SupplierReplyCode?
+  backInStockDate   DateTime?
+  status            RestockRequestStatus @default(REQUESTED)
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+
+  branchId      String
+  branch        Branch               @relation(fields: [branchId], references: [id])
+
+  supplierId    String
+  supplier      Supplier             @relation(fields: [supplierId], references: [id])
+
+  requestedById String
+  requestedBy   User                 @relation("RequestedRestocks", fields: [requestedById], references: [id])
+
+  items         RestockRequestItem[]
+  deliveryPlans DeliveryPlan[]
+  auditEvents   RestockAuditEvent[]
+
+  @@index([branchId, createdAt])
+  @@index([supplierId, createdAt])
+  @@index([status])
+}
+
+model RestockRequestItem {
+  id           String         @id @default(cuid())
+  requestId    String
+  productId    String
+  requestedQty Decimal        @db.Decimal(10, 2)
+
+  request      RestockRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  product      Product        @relation(fields: [productId], references: [id])
+
+  @@index([requestId])
+}
+
+model DeliveryPlan {
+  id               String             @id @default(cuid())
+  planNumber       String             @unique // e.g. "PLN-202611-001"
+  expectedDate     DateTime?
+  notes            String?
+  status           DeliveryPlanStatus @default(PLANNED)
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  branchId         String
+  branch           Branch             @relation(fields: [branchId], references: [id])
+
+  supplierId       String
+  supplier         Supplier           @relation(fields: [supplierId], references: [id])
+
+  createdById      String
+  createdBy        User               @relation("CreatedDeliveryPlans", fields: [createdById], references: [id])
+
+  restockRequestId String?
+  restockRequest   RestockRequest?    @relation(fields: [restockRequestId], references: [id], onDelete: SetNull)
+
+  receivingId      String?
+  receiving        ReceivingDelivery? @relation(fields: [receivingId], references: [id], onDelete: SetNull)
+
+  items            DeliveryPlanItem[]
+  auditEvents      RestockAuditEvent[]
+
+  @@index([branchId, createdAt])
+  @@index([supplierId, createdAt])
+  @@index([status])
+}
+
+model DeliveryPlanItem {
+  id         String       @id @default(cuid())
+  planId     String
+  productId  String
+  plannedQty Decimal      @db.Decimal(10, 2)
+
+  plan       DeliveryPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  product    Product      @relation(fields: [productId], references: [id])
+
+  @@index([planId])
+}
+
+model Notification {
+  id         String             @id @default(cuid())
+  kind       NotificationKind
+  targetRole NotificationTarget
+  title      String
+  message    String
+  entityId   String?
+  createdAt  DateTime           @default(now())
+
+  branchId   String
+  branch     Branch             @relation(fields: [branchId], references: [id])
+
+  supplierId String
+  supplier   Supplier           @relation(fields: [supplierId], references: [id])
+
+  reads      NotificationRead[]
+
+  @@index([targetRole, branchId, createdAt])
+  @@index([targetRole, supplierId, createdAt])
+}
+
+model NotificationRead {
+  notificationId String
+  userId         String
+  readAt         DateTime     @default(now())
+
+  notification   Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([notificationId, userId])
+  @@index([userId])
+}
+
+// ----------------------------------------------------------------------------
+// 8. SUPPLIER CATALOG OFFERINGS & ACCOUNTS PAYABLE (AP)
+// ----------------------------------------------------------------------------
+
+model SupplierCatalogItem {
+  id              String                @id @default(cuid())
+  supplierId      String
+  productId       String?
+  name            String
+  category        String                @default("Grocery")
+  uom             String                @default("pcs")
+  supplierCost    Decimal               @db.Decimal(10, 2)
+  availableQty    Decimal               @default(0) @db.Decimal(10, 2)
+  availability    SupplierAvailability  @default(IN_STOCK)
+  minOrderQty     Decimal               @default(1) @db.Decimal(10, 2)
+  notes           String?
+  approvalStatus  CatalogApprovalStatus @default(PENDING)
+  rejectionReason String?
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+
+  supplier        Supplier              @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  product         Product?              @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([supplierId, approvalStatus])
+  @@index([productId])
+}
+
+model SupplierPayable {
+  id          String            @id @default(cuid())
+  billNumber  String            @unique // e.g. "AP-202611-001"
+  receivingId String?
+  branchId    String
+  supplierId  String
+  amountDue   Decimal           @db.Decimal(10, 2)
+  amountPaid  Decimal           @default(0) @db.Decimal(10, 2)
+  dueDate     DateTime
+  termsLabel  String
+  status      PayableStatus     @default(UNPAID)
+  notes       String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  receiving   ReceivingDelivery? @relation(fields: [receivingId], references: [id], onDelete: SetNull)
+  branch      Branch            @relation(fields: [branchId], references: [id])
+  supplier    Supplier          @relation(fields: [supplierId], references: [id])
+  payments    SupplierPayment[]
+
+  @@index([branchId, status, dueDate])
+  @@index([supplierId, status, dueDate])
+}
+
+model SupplierPayment {
+  id           String                @id @default(cuid())
+  payableId    String
+  amount       Decimal               @db.Decimal(10, 2)
+  method       SupplierPaymentMethod @default(CASH)
+  referenceNo  String?
+  notes        String?
+  paidAt       DateTime              @default(now())
+  recordedById String
+
+  payable      SupplierPayable       @relation(fields: [payableId], references: [id], onDelete: Cascade)
+  recordedBy   User                  @relation("RecordedSupplierPayments", fields: [recordedById], references: [id])
+
+  @@index([payableId, paidAt])
+}
+
+// ----------------------------------------------------------------------------
+// 9. DELIVERY & RESTOCK TRANSACTION AUDIT TRAIL
+// ----------------------------------------------------------------------------
+
+model RestockAuditEvent {
+  id               String             @id @default(cuid())
+  action           String             // REQUEST_CREATED | SUPPLIER_REPLIED | REQUEST_DECLINED | REQUEST_CANCELLED | DELIVERY_PLANNED | DELIVERY_PLAN_CANCELLED | DELIVERY_RECEIVED
+  summary          String
+  detailsJson      String?
+  actorName        String
+  actorRole        Role
+  createdAt        DateTime           @default(now())
+
+  branchId         String
+  branch           Branch             @relation(fields: [branchId], references: [id])
+
+  supplierId       String
+  supplier         Supplier           @relation(fields: [supplierId], references: [id])
+
+  actorId          String
+  actor            User               @relation(fields: [actorId], references: [id])
+
+  restockRequestId String?
+  restockRequest   RestockRequest?    @relation(fields: [restockRequestId], references: [id], onDelete: SetNull)
+
+  deliveryPlanId   String?
+  deliveryPlan     DeliveryPlan?      @relation(fields: [deliveryPlanId], references: [id], onDelete: SetNull)
+
+  receivingId      String?
+  receiving        ReceivingDelivery? @relation(fields: [receivingId], references: [id], onDelete: SetNull)
+
+  @@index([branchId, createdAt])
+  @@index([supplierId, createdAt])
+  @@index([restockRequestId, createdAt])
 }

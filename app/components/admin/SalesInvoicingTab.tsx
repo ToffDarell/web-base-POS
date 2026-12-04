@@ -10,6 +10,9 @@ import {
   SalesInvoiceRecord,
   ChargeAccountRecord
 } from '../../lib/pasarabu-data';
+import { usePersistedState } from '../../lib/usePersistedState';
+
+const SALES_VIEWS = ['invoices', 'ar'] as const;
 
 interface SalesInvoicingTabProps {
   invoices: SalesInvoiceRecord[];
@@ -28,7 +31,11 @@ export function SalesInvoicingTab({
   branchTin,
   branchMin
 }: SalesInvoicingTabProps) {
-  const [subView, setSubView] = useState<'invoices' | 'ar'>('invoices');
+  const [subView, setSubView] = usePersistedState<'invoices' | 'ar'>(
+    'pasarabu-sales-subview',
+    'invoices',
+    SALES_VIEWS
+  );
   const [siSearch, setSiSearch] = useState<string>('');
   const [paymentFilter, setPaymentFilter] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'COMPLETED' | 'VOIDED'>('ALL');
@@ -80,104 +87,100 @@ export function SalesInvoicingTab({
   return (
     <div className="flex h-full flex-col bg-slate-950 text-slate-100">
       {/* 1. CLEAN TOP FILTER STRIP */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-slate-900/70 px-4 py-2.5 shrink-0">
-        <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-800 bg-slate-900/70 px-4 py-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5 min-w-0">
           {/* Sub-view Toggle */}
-          <div className="inline-flex rounded-md border border-slate-800 bg-slate-950 p-0.5">
+          <div className="inline-flex rounded-lg border border-slate-800 bg-slate-950 p-0.5">
             <button
               type="button"
               onClick={() => setSubView('invoices')}
-              className={`rounded px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
+              className={`h-8 rounded-md px-3 text-xs font-medium whitespace-nowrap active:scale-[0.97] transition-[background-color,color,transform] duration-150 cursor-pointer ${
                 subView === 'invoices'
                   ? 'bg-slate-800 text-white'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              Sales Invoices (SI#)
+              Sales receipts
             </button>
             <button
               type="button"
               onClick={() => setSubView('ar')}
-              className={`rounded px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
+              className={`h-8 rounded-md px-3 text-xs font-medium whitespace-nowrap active:scale-[0.97] transition-[background-color,color,transform] duration-150 cursor-pointer ${
                 subView === 'ar'
                   ? 'bg-slate-800 text-white'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              Charge Accounts (AR) ({chargeAccounts.length})
+              Customer credit ({chargeAccounts.length})
             </button>
           </div>
 
           {subView === 'invoices' && (
             <>
-              <div className="relative w-64">
-                <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
+              <div className="relative w-full sm:w-64">
+                <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
                 <input
                   type="text"
                   value={siSearch}
                   onChange={(e) => setSiSearch(e.target.value)}
-                  placeholder="Search SI#, customer, cashier..."
-                  className="h-8 w-full rounded-md border border-slate-800 bg-slate-950 pl-8 pr-3 text-xs text-slate-100 placeholder:text-slate-500 focus:border-amber-500 focus:outline-hidden"
+                  placeholder="Search receipt #, customer, cashier..."
+                  className="h-9 w-full rounded-lg border border-slate-800 bg-slate-950 pl-8 pr-3 text-xs text-slate-100 placeholder:text-slate-500 focus:border-amber-500 focus:outline-hidden"
                 />
               </div>
 
-              <div className="flex flex-wrap items-center gap-1">
-                {(['ALL', 'CASH', 'GCASH', 'MAYA', 'CREDIT_CARD', 'CHARGE_ACCOUNT'] as const).map(
-                  (pm) => (
-                    <button
-                      key={pm}
-                      type="button"
-                      onClick={() => setPaymentFilter(pm)}
-                      className={`h-7 rounded-md px-2.5 text-xs font-medium transition-colors cursor-pointer ${
-                        paymentFilter === pm
-                          ? 'bg-amber-500/15 text-amber-300 border border-amber-500/40'
-                          : 'text-slate-400 hover:bg-slate-800/70 hover:text-slate-200 border border-transparent'
-                      }`}
-                    >
-                      {pm === 'ALL' ? 'All Tenders' : pm.replace('_', ' ')}
-                    </button>
-                  )
-                )}
-              </div>
+              <select
+                aria-label="Filter by payment method"
+                value={paymentFilter}
+                onChange={(e) => setPaymentFilter(e.target.value)}
+                className="h-9 rounded-lg border border-slate-800 bg-slate-950 px-3 text-xs font-medium text-slate-100 focus:border-amber-500 focus:outline-hidden cursor-pointer"
+              >
+                <option value="ALL">All payments</option>
+                <option value="CASH">Cash</option>
+                <option value="GCASH">GCash</option>
+                <option value="MAYA">Maya</option>
+                <option value="CREDIT_CARD">Card</option>
+                <option value="CHARGE_ACCOUNT">Customer credit</option>
+              </select>
+
+              <select
+                aria-label="Filter by status"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value as 'ALL' | 'COMPLETED' | 'VOIDED')}
+                className="h-9 rounded-lg border border-slate-800 bg-slate-950 px-3 text-xs font-medium text-slate-100 focus:border-amber-500 focus:outline-hidden cursor-pointer"
+              >
+                <option value="ALL">All statuses</option>
+                <option value="COMPLETED">Completed</option>
+                <option value="VOIDED">Voided</option>
+              </select>
             </>
           )}
         </div>
-
-        {subView === 'invoices' && (
-          <div className="flex items-center gap-1.5">
-            {(['ALL', 'COMPLETED', 'VOIDED'] as const).map((st) => (
-              <button
-                key={st}
-                type="button"
-                onClick={() => setStatusFilter(st)}
-                className={`h-7 rounded-md px-2.5 text-xs font-medium transition-colors cursor-pointer ${
-                  statusFilter === st
-                    ? 'bg-slate-800 text-white border border-slate-700'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                {st}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
 
       {/* 2. FULL-HEIGHT TABLE AREA */}
       <div className="flex-1 overflow-auto bg-slate-950">
         {subView === 'invoices' ? (
-          <table className="w-full border-collapse text-left text-xs">
-            <thead className="sticky top-0 z-10 border-b border-slate-800 bg-slate-900/95 text-[11px] font-semibold uppercase tracking-wider text-slate-400 backdrop-blur-xs">
+          filteredInvoices.length === 0 ? (
+            <div className="flex h-full min-h-[260px] flex-col items-center justify-center gap-2 p-8 text-center">
+              <h3 className="text-sm font-semibold text-white">No matching sales receipts</h3>
+              <p className="max-w-sm text-xs text-slate-400">
+                {siSearch.trim() || paymentFilter !== 'ALL' || statusFilter !== 'ALL'
+                  ? 'Try resetting the search or payment filters above.'
+                  : 'Completed sales from the Cashier Register will appear here automatically.'}
+              </p>
+            </div>
+          ) : (
+          <table className="w-full border-collapse text-left text-[13px]">
+            <thead className="sticky top-0 z-10 border-b border-slate-800 bg-slate-900/95 text-xs font-semibold text-slate-400 backdrop-blur-xs">
               <tr>
-                <th className="px-3 py-2.5">SI Number</th>
-                <th className="px-3 py-2.5">Date & Time</th>
-                <th className="px-3 py-2.5">Customer Name</th>
+                <th className="px-3 py-2.5">Receipt &amp; date</th>
+                <th className="px-3 py-2.5">Customer</th>
                 <th className="px-3 py-2.5">Cashier</th>
-                <th className="px-3 py-2.5">Payment Method</th>
-                <th className="px-3 py-2.5 text-right">Gross</th>
+                <th className="px-3 py-2.5">Payment</th>
+                <th className="hidden xl:table-cell px-3 py-2.5 text-right">Subtotal</th>
                 <th className="px-3 py-2.5 text-right">Discount</th>
-                <th className="px-3 py-2.5 text-right">12% VAT</th>
-                <th className="px-3 py-2.5 text-right">Net Amount</th>
+                <th className="hidden xl:table-cell px-3 py-2.5 text-right">12% VAT</th>
+                <th className="px-3 py-2.5 text-right">Total</th>
                 <th className="px-3 py-2.5 text-center">Status</th>
                 <th className="px-3 py-2.5 text-right">Action</th>
               </tr>
@@ -189,55 +192,84 @@ export function SalesInvoicingTab({
                   onClick={() => setSelectedInvoice(inv)}
                   className="hover:bg-slate-900/80 transition-colors cursor-pointer"
                 >
-                  <td className="px-3 py-2.5 font-mono font-semibold text-white">
-                    SI#{inv.siNumber}
+                  <td className="px-3 py-2.5 font-mono text-xs whitespace-nowrap">
+                    <div className="font-semibold text-white">{inv.siNumber}</div>
+                    <div className="text-xs text-slate-400">{inv.createdAt}</div>
                   </td>
-                  <td className="px-3 py-2.5 font-mono text-slate-400">{inv.createdAt}</td>
-                  <td className="px-3 py-2.5">
+                  <td className="px-3 py-2.5 min-w-[200px] max-w-[280px]">
                     <div className="font-medium text-white">{inv.customerName}</div>
                     {inv.scPwdId && (
-                      <div className="text-[11px] text-slate-400">
-                        {inv.discountType} ID: {inv.scPwdId}
+                      <div className="mt-0.5 text-xs text-slate-400">
+                        {inv.discountType} ID: <span className="font-mono">{inv.scPwdId}</span>
                       </div>
                     )}
-                    {inv.voidReason && (
-                      <div className="text-[11px] text-red-400">
-                        Void Reason: {inv.voidReason} ({inv.supervisorVoidBy})
-                      </div>
-                    )}
+                    {inv.voidReason && (() => {
+                      const isReturnNote = /\[(PARTIAL )?RETURN/i.test(inv.voidReason);
+                      const cleanNote = inv.voidReason.replace(/^\[(PARTIAL )?RETURN\s*·\s*[^\]]+\]\s*/i, '');
+                      return (
+                        <div
+                          title={`${inv.voidReason}${inv.supervisorVoidBy ? ` · Approved by ${inv.supervisorVoidBy}` : ''}`}
+                          className={`mt-1 text-[11px] leading-snug line-clamp-2 ${
+                            isReturnNote ? 'text-amber-700 dark:text-amber-300' : 'text-rose-600 dark:text-rose-400'
+                          }`}
+                        >
+                          <span className="font-semibold">{isReturnNote ? 'Return:' : 'Void:'}</span>{' '}
+                          {cleanNote}
+                          {inv.supervisorVoidBy ? ` · ${inv.supervisorVoidBy}` : ''}
+                        </div>
+                      );
+                    })()}
                   </td>
-                  <td className="px-3 py-2.5 font-mono text-slate-300">{inv.cashierName}</td>
-                  <td className="px-3 py-2.5">
-                    <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-300">
-                      {inv.paymentMethod}
+                  <td className="px-3 py-2.5 font-mono text-xs text-slate-300 whitespace-nowrap">{inv.cashierName}</td>
+                  <td className="px-3 py-2.5 whitespace-nowrap">
+                    <span className="rounded-md bg-slate-800 px-2 py-0.5 text-xs font-medium text-slate-300">
+                      {inv.paymentMethod === 'CHARGE_ACCOUNT'
+                        ? 'Credit'
+                        : inv.paymentMethod === 'CREDIT_CARD'
+                          ? 'Card'
+                          : inv.paymentMethod === 'GCASH'
+                            ? 'GCash'
+                            : inv.paymentMethod === 'MAYA'
+                              ? 'Maya'
+                              : 'Cash'}
                     </span>
                     {inv.paymentRef && (
-                      <span className="ml-1.5 font-mono text-[10px] text-slate-500">
+                      <span className="ml-1.5 font-mono text-xs text-slate-500">
                         {inv.paymentRef}
                       </span>
                     )}
                   </td>
-                  <td className="px-3 py-2.5 text-right font-mono text-slate-300">
-                    ₱{inv.grossAmount.toFixed(2)}
+                  <td className="hidden xl:table-cell px-3 py-2.5 text-right font-mono text-xs text-slate-300 whitespace-nowrap">
+                    ₱{inv.grossAmount.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </td>
-                  <td className="px-3 py-2.5 text-right font-mono text-slate-400">
-                    {inv.discountAmount > 0 ? `-₱${inv.discountAmount.toFixed(2)}` : '0.00'}
+                  <td className="px-3 py-2.5 text-right font-mono text-xs text-slate-400 whitespace-nowrap">
+                    {inv.discountAmount > 0 ? `-₱${inv.discountAmount.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—'}
                   </td>
-                  <td className="px-3 py-2.5 text-right font-mono text-slate-400">
-                    ₱{inv.vatAmount.toFixed(2)}
+                  <td className="hidden xl:table-cell px-3 py-2.5 text-right font-mono text-xs text-slate-400 whitespace-nowrap">
+                    ₱{inv.vatAmount.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </td>
-                  <td className="px-3 py-2.5 text-right font-mono font-semibold text-white">
-                    ₱{inv.netAmount.toLocaleString('en-PH', { minimumFractionDigits: 2 })}
+                  <td className="px-3 py-2.5 text-right font-mono font-semibold text-white whitespace-nowrap">
+                    ₱{inv.netAmount.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </td>
-                  <td className="px-3 py-2.5 text-center">
+                  <td className="px-3 py-2.5 text-center whitespace-nowrap">
                     <span
-                      className={`inline-flex rounded px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                      className={`inline-flex rounded-md px-2 py-0.5 text-xs font-semibold ${
                         inv.status === 'COMPLETED'
-                          ? 'bg-emerald-500/10 text-emerald-400'
-                          : 'bg-red-500/15 text-red-400'
+                          ? inv.voidReason && /\[PARTIAL RETURN/i.test(inv.voidReason)
+                            ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                            : 'bg-emerald-500/10 text-emerald-400'
+                          : inv.status === 'RETURNED'
+                            ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                            : 'bg-red-500/15 text-red-400'
                       }`}
                     >
-                      {inv.status}
+                      {inv.status === 'COMPLETED'
+                        ? inv.voidReason && /\[PARTIAL RETURN/i.test(inv.voidReason)
+                          ? 'Partial return'
+                          : 'Completed'
+                        : inv.status === 'RETURNED'
+                          ? 'Returned'
+                          : 'Voided'}
                     </span>
                   </td>
                   <td
@@ -247,9 +279,9 @@ export function SalesInvoicingTab({
                     <button
                       type="button"
                       onClick={() => setSelectedInvoice(inv)}
-                      className="inline-flex items-center gap-1 rounded border border-slate-800 bg-slate-900 px-2.5 py-1 text-[11px] font-medium text-slate-300 hover:border-slate-700 hover:text-white cursor-pointer"
+                      className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-800 bg-slate-900 px-2.5 text-xs font-medium text-slate-300 hover:border-slate-700 hover:text-white active:scale-[0.97] cursor-pointer whitespace-nowrap"
                     >
-                      <Printer className="h-3 w-3" />
+                      <Printer className="h-3.5 w-3.5" />
                       <span>Receipt</span>
                     </button>
                   </td>
@@ -257,18 +289,26 @@ export function SalesInvoicingTab({
               ))}
             </tbody>
           </table>
+          )
+        ) : chargeAccounts.length === 0 ? (
+          <div className="flex h-full min-h-[260px] flex-col items-center justify-center gap-2 p-8 text-center">
+            <h3 className="text-sm font-semibold text-white">No customer credit accounts yet</h3>
+            <p className="max-w-sm text-xs text-slate-400">
+              Wholesale buyers with unpaid credit balances will appear here so you can record payments.
+            </p>
+          </div>
         ) : (
-          <table className="w-full border-collapse text-left text-xs">
-            <thead className="sticky top-0 z-10 border-b border-slate-800 bg-slate-900/95 text-[11px] font-semibold uppercase tracking-wider text-slate-400 backdrop-blur-xs">
+          <table className="w-full border-collapse text-left text-[13px]">
+            <thead className="sticky top-0 z-10 border-b border-slate-800 bg-slate-900/95 text-xs font-semibold text-slate-400 backdrop-blur-xs">
               <tr>
-                <th className="px-3 py-2.5">Account Code</th>
-                <th className="px-3 py-2.5">Company / Tour Operator</th>
+                <th className="px-3 py-2.5">Account</th>
+                <th className="px-3 py-2.5">Customer / Business</th>
                 <th className="px-3 py-2.5">Contact</th>
-                <th className="px-3 py-2.5 text-right">Credit Limit</th>
+                <th className="px-3 py-2.5 text-right">Credit limit</th>
                 <th className="px-3 py-2.5 text-right">Current (0–15d)</th>
-                <th className="px-3 py-2.5 text-right">30 Days</th>
-                <th className="px-3 py-2.5 text-right">60+ Days</th>
-                <th className="px-3 py-2.5 text-right">Total Balance</th>
+                <th className="px-3 py-2.5 text-right">30 days</th>
+                <th className="px-3 py-2.5 text-right">60+ days</th>
+                <th className="px-3 py-2.5 text-right">Total unpaid</th>
                 <th className="px-3 py-2.5 text-right">Action</th>
               </tr>
             </thead>
@@ -278,33 +318,33 @@ export function SalesInvoicingTab({
                   acc.current0to15 + acc.days30 + acc.days60 + acc.days90Plus;
                 return (
                   <tr key={acc.id} className="hover:bg-slate-900/80 transition-colors">
-                    <td className="px-3 py-2.5 font-mono text-slate-300">{acc.accountCode}</td>
+                    <td className="px-3 py-2.5 font-mono text-xs text-slate-300">{acc.accountCode}</td>
                     <td className="px-3 py-2.5 font-medium text-white">{acc.companyName}</td>
-                    <td className="px-3 py-2.5 text-slate-400">
+                    <td className="px-3 py-2.5 text-xs text-slate-400">
                       {acc.contactPerson} ({acc.phone})
                     </td>
-                    <td className="px-3 py-2.5 text-right font-mono text-slate-400">
-                      ₱{acc.creditLimit.toLocaleString('en-PH')}
+                    <td className="px-3 py-2.5 text-right font-mono text-xs text-slate-400">
+                      ₱{acc.creditLimit.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-mono text-slate-300">
-                      ₱{acc.current0to15.toLocaleString('en-PH')}
+                    <td className="px-3 py-2.5 text-right font-mono text-xs text-slate-300">
+                      ₱{acc.current0to15.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-mono text-slate-300">
-                      ₱{acc.days30.toLocaleString('en-PH')}
+                    <td className="px-3 py-2.5 text-right font-mono text-xs text-slate-300">
+                      ₱{acc.days30.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-mono text-amber-400">
-                      ₱{(acc.days60 + acc.days90Plus).toLocaleString('en-PH')}
+                    <td className="px-3 py-2.5 text-right font-mono text-xs text-amber-400">
+                      ₱{(acc.days60 + acc.days90Plus).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </td>
                     <td className="px-3 py-2.5 text-right font-mono font-semibold text-white">
-                      ₱{totalBal.toLocaleString('en-PH', { minimumFractionDigits: 2 })}
+                      ₱{totalBal.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </td>
                     <td className="px-3 py-2.5 text-right">
                       <button
                         type="button"
                         onClick={() => setPayingAccount(acc)}
-                        className="rounded border border-slate-700 bg-slate-800 px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:bg-slate-700 cursor-pointer"
+                        className="inline-flex h-8 items-center rounded-md border border-slate-700 bg-slate-800 px-3 text-xs font-medium text-slate-200 hover:bg-slate-700 active:scale-[0.97] cursor-pointer whitespace-nowrap"
                       >
-                        Post Payment
+                        Record payment
                       </button>
                     </td>
                   </tr>
@@ -316,30 +356,30 @@ export function SalesInvoicingTab({
       </div>
 
       {/* 3. STICKY BOTTOM SUMMARY STRIP */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-800 bg-slate-900 px-4 py-2.5 text-xs shrink-0 font-mono">
-        <div className="flex flex-wrap items-center gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-t border-slate-800 bg-slate-900 px-4 py-2.5 text-xs shrink-0">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono">
           <span>
             Cash: <strong className="text-white">₱{paymentSummary.cashTotal.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</strong>
           </span>
-          <span className="text-slate-700">•</span>
+          <span className="hidden sm:inline text-slate-700">·</span>
           <span>
             GCash: <strong className="text-white">₱{paymentSummary.gcashTotal.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</strong>
           </span>
-          <span className="text-slate-700">•</span>
+          <span className="hidden sm:inline text-slate-700">·</span>
           <span>
-            Maya / Card: <strong className="text-white">₱{paymentSummary.mayaCardTotal.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</strong>
+            Maya/Card: <strong className="text-white">₱{paymentSummary.mayaCardTotal.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</strong>
           </span>
-          <span className="text-slate-700">•</span>
+          <span className="hidden sm:inline text-slate-700">·</span>
           <span>
-            Charge Account: <strong className="text-white">₱{paymentSummary.chargeTotal.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</strong>
+            Credit: <strong className="text-white">₱{paymentSummary.chargeTotal.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</strong>
           </span>
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3 font-mono">
           <span className="text-slate-400">Voided: {paymentSummary.voidCount}</span>
           <span className="text-slate-700">|</span>
           <span>
-            Shift Net Sales:{' '}
+            Net sales:{' '}
             <strong className="text-emerald-400">
               ₱{paymentSummary.netCompleted.toLocaleString('en-PH', { minimumFractionDigits: 2 })}
             </strong>
@@ -351,7 +391,7 @@ export function SalesInvoicingTab({
       {selectedInvoice && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs print:static print:bg-white print:p-0">
           <div id="printable-receipt" className="w-full max-w-md overflow-hidden rounded-lg border border-slate-700 bg-white text-slate-900 shadow-2xl print:max-w-[76mm] print:border-none print:shadow-none print:p-0">
-            <div className="flex items-center justify-between bg-slate-900 px-4 py-2.5 text-white print:hidden">
+            <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-slate-900 print:hidden">
               <span className="font-mono text-xs font-semibold">
                 Official Receipt Reprint • SI#{selectedInvoice.siNumber}
               </span>
@@ -366,7 +406,7 @@ export function SalesInvoicingTab({
                 <button
                   type="button"
                   onClick={() => setSelectedInvoice(null)}
-                  className="text-slate-400 hover:text-white cursor-pointer"
+                  className="text-slate-500 hover:text-slate-900 cursor-pointer"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -374,7 +414,7 @@ export function SalesInvoicingTab({
             </div>
             <div className="p-5 font-mono text-xs space-y-2">
               <div className="text-center">
-                <div className="font-bold text-sm">PASARABU - HOUSE OF PASALUBONG</div>
+                <div className="font-bold text-sm">PASARABU RETAIL &amp; WHOLESALE</div>
                 <div className="text-[11px] text-slate-600">{branchName}</div>
                 <div className="text-[10px] text-slate-500">
                   TIN: {branchTin} • MIN: {branchMin}
@@ -392,24 +432,26 @@ export function SalesInvoicingTab({
                     <span>
                       {item.qty} {item.uom} {item.itemName}
                     </span>
-                    <span className="font-semibold">₱{item.lineTotal.toFixed(2)}</span>
+                    <span className="font-semibold">
+                      ₱{item.lineTotal.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
                   </div>
                 ))}
               </div>
               <div className="border-t border-dashed border-slate-400 pt-2 space-y-0.5 text-[11px]">
                 <div className="flex justify-between">
                   <span>GROSS AMOUNT</span>
-                  <span>₱{selectedInvoice.grossAmount.toFixed(2)}</span>
+                  <span>₱{selectedInvoice.grossAmount.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                 </div>
                 {selectedInvoice.discountAmount > 0 && (
                   <div className="flex justify-between">
                     <span>DISCOUNT ({selectedInvoice.discountType})</span>
-                    <span>-₱{selectedInvoice.discountAmount.toFixed(2)}</span>
+                    <span>-₱{selectedInvoice.discountAmount.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                   </div>
                 )}
                 <div className="flex justify-between font-bold text-sm pt-1">
                   <span>TOTAL PAID ({selectedInvoice.paymentMethod})</span>
-                  <span>₱{selectedInvoice.netAmount.toFixed(2)}</span>
+                  <span>₱{selectedInvoice.netAmount.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                 </div>
               </div>
             </div>

@@ -1,5 +1,12 @@
 export type RoleType = 'ADMIN' | 'MANAGER' | 'CASHIER' | 'SUPPLIER';
 
+export const ROLE_LABELS: Record<RoleType, string> = {
+  ADMIN: 'Admin',
+  MANAGER: 'Branch Manager',
+  CASHIER: 'Cashier',
+  SUPPLIER: 'Supplier'
+};
+
 export type SupplierTerms = 'COD' | 'CONS';
 
 export interface BranchInfo {
@@ -16,6 +23,11 @@ export interface BranchInfo {
 }
 
 export interface SupplierRecord {
+  branchScope?: 'ALL_BRANCHES' | 'SELECTED_BRANCHES';
+  branchIds?: string[];
+  paymentTiming?: 'ON_DELIVERY' | 'NET_DAYS' | 'WEEKLY' | 'BI_MONTHLY' | 'PDC' | 'CUSTOM';
+  paymentNetDays?: number | null;
+  paymentTermsNote?: string | null;
   id: string;
   code: string;
   name: string;
@@ -37,8 +49,9 @@ export interface ProductMasterRecord {
   stickerName: string;
   itemName: string;
   genericName: string;
-  uom: 'pcs' | 'box' | 'pouch' | 'jar' | 'bottle' | 'pack';
-  department: 'Snacks & Chicharon' | 'Sweets & Jams' | 'Pastries & Cakes' | 'Nuts & Delicacies' | 'Beverages' | 'Coffee & Pantry';
+  uom: string;
+  restockUom?: string;
+  department: string;
   division: string;
   brand: string;
   section: string;
@@ -52,6 +65,7 @@ export interface ProductMasterRecord {
   wholesalePrice: number;
   wholesaleDiscount: number; // %
   specialPrice: number;
+  packPrice?: number;
   markupPercent: number;
   // Stock Card Quantities (Screenshot 200200.png: Beg + Del - Sales - Pullout + Adj = Bal)
   beginningQty: number;
@@ -60,6 +74,9 @@ export interface ProductMasterRecord {
   pulloutQty: number;
   returnQty: number;
   adjustmentQty: number;
+  lastPhysicalCount?: number;
+  transferInQty?: number;
+  transferOutQty?: number;
   minStockAlert: number;
   qtyPerBox: number;
   // Tags (Screenshot 195051.png)
@@ -98,6 +115,7 @@ export interface ReceivingDeliveryRecord {
 }
 
 export interface PulloutRecord {
+  branchId?: string;
   id: string;
   pulloutNumber: string;
   createdAt: string;
@@ -116,6 +134,7 @@ export interface PulloutRecord {
 }
 
 export interface SalesInvoiceRecord {
+  branchId?: string;
   id: string;
   siNumber: string;
   transNumber: string;
@@ -137,10 +156,15 @@ export interface SalesInvoiceRecord {
   amountTendered: number;
   changeAmount: number;
   status: 'COMPLETED' | 'VOIDED' | 'RETURNED';
+  shiftId?: string;
   supervisorVoidBy?: string;
   voidReason?: string;
+  voidedAt?: string;
+  isVatExemptOverride?: boolean;
+  vatOverrideReason?: string;
   agentName?: string;
   items: {
+    productId?: string;
     barcode: string;
     itemName: string;
     department: string;
@@ -148,6 +172,10 @@ export interface SalesInvoiceRecord {
     qty: number;
     uom: string;
     unitPrice: number;
+    originalUnitPrice?: number;
+    isPriceOverridden?: boolean;
+    priceOverrideReason?: string;
+    isVatExempt?: boolean;
     unitCost: number;
     lineTotal: number;
   }[];
@@ -202,7 +230,7 @@ export interface StaffUserRecord {
   id: string;
   username: string;
   fullName: string;
-  role: 'ADMIN' | 'MANAGER' | 'CASHIER' | 'INVENTORY' | 'SUPPLIER';
+  role: RoleType;
   branchName: string;
   supplierLinked?: string;
   supervisorPin?: string;
@@ -1113,9 +1141,7 @@ export const INITIAL_PRODUCTS: ProductMasterRecord[] = [
 ];
 
 // Helper formula for Stock Card Ending Balance (Screenshot 200200.png)
-export function computeEndingBalance(p: ProductMasterRecord): number {
-  return p.beginningQty + p.deliveriesQty - p.salesQty - p.pulloutQty - p.returnQty + p.adjustmentQty;
-}
+export { computeEndingBalance } from './inventory';
 
 // ============================================================================
 // 4. RECEIVING DELIVERIES LOG (Screenshot 200312.png)
@@ -1678,16 +1704,6 @@ export const INITIAL_STAFF_USERS: StaffUserRecord[] = [
     permissions: ['POS_CONSOLE', 'SHIFT_XREAD']
   },
   {
-    id: 'usr-5',
-    username: 'INV_CLERK1',
-    fullName: 'Ronald Mercado (Receiving & Stock Clerk)',
-    role: 'INVENTORY',
-    branchName: 'Tagaytay Main Branch',
-    isActive: true,
-    lastLogin: '10/27/2026 05:30 PM',
-    permissions: ['INVENTORY_AUDIT', 'DR_RECEIVING', 'PULLOUT_LOGGING']
-  },
-  {
     id: 'usr-6',
     username: 'VENDOR_ELRIMMS',
     fullName: 'Rimm Dela Cruz (El Rimms Consignment)',
@@ -1699,3 +1715,50 @@ export const INITIAL_STAFF_USERS: StaffUserRecord[] = [
     permissions: ['SUPPLIER_PORTAL_READ', 'VOUCHER_DOWNLOAD', 'DR_PRE_ADVICE']
   }
 ];
+
+export function hasPackConversion(p: {
+  uom: string;
+  restockUom?: string | null;
+  qtyPerBox?: number | null;
+}): boolean {
+  const qtyPerBox = Math.max(1, Math.round(Number(p.qtyPerBox ?? 1)));
+  if (qtyPerBox <= 1) return false;
+  const restock = (p.restockUom || p.uom || '').trim().toLowerCase();
+  const selling = (p.uom || 'pcs').trim().toLowerCase();
+  return Boolean(restock) && restock !== selling;
+}
+
+export function getPackSellingPrice(p: {
+  retailPrice: number;
+  wholesalePrice: number;
+  packPrice?: number | null;
+  qtyPerBox?: number | null;
+}): number {
+  if (p.packPrice != null && Number.isFinite(p.packPrice) && p.packPrice > 0) {
+    return p.packPrice;
+  }
+  const mult = Math.max(1, Math.round(Number(p.qtyPerBox ?? 1)));
+  const base = p.wholesalePrice > 0 ? p.wholesalePrice : p.retailPrice;
+  return Math.round(base * mult * 100) / 100;
+}
+
+export function formatStockWithPacks(
+  stock: number,
+  uom: string,
+  restockUom?: string | null,
+  qtyPerBox?: number | null
+): string {
+  const mult = Math.max(1, Math.round(Number(qtyPerBox ?? 1)));
+  const cleanStock = Number.isInteger(stock)
+    ? stock.toLocaleString('en-PH')
+    : stock.toLocaleString('en-PH', { maximumFractionDigits: 2 });
+  if (!hasPackConversion({ uom, restockUom, qtyPerBox: mult })) {
+    return `${cleanStock} ${uom}`;
+  }
+  const packs = Math.floor(stock / mult);
+  const remainder = Math.round((stock - packs * mult) * 100) / 100;
+  const packLabel = restockUom || 'pack';
+  if (packs <= 0) return `${cleanStock} ${uom}`;
+  if (remainder <= 0) return `${cleanStock} ${uom} (${packs.toLocaleString('en-PH')} ${packLabel})`;
+  return `${cleanStock} ${uom} (${packs.toLocaleString('en-PH')} ${packLabel} + ${remainder} ${uom})`;
+}

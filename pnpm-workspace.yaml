@@ -1,7 +1,10 @@
 allowBuilds:
+  '@prisma/engines': true
   sharp: false
   unrs-resolver: false
   '@prisma/client': true
   prisma: true
   esbuild: true
   workerd: false
+  '@astryxdesign/core': false
+  '@astryxdesign/cli': false

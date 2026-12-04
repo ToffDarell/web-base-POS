@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   Printer,
@@ -8,53 +8,207 @@ import {
   Building2,
   Plus,
   ExternalLink,
+  Settings2,
+  PackagePlus,
+  MoreHorizontal,
   X
 } from 'lucide-react';
 import {
+  type BranchInfo,
   ProductMasterRecord,
+  type RoleType,
   SupplierRecord,
-  SupplierTerms,
   computeEndingBalance
 } from '../../lib/pasarabu-data';
+import type {
+  SupplierCatalogItemRecord,
+  SupplierPayableRecord,
+  SupplierPaymentMethod
+} from '../../lib/restock-types';
+import {
+  SupplierCatalogReviewPanel,
+  SupplierPayablesPanel,
+  SupplierPaymentHistoryPanel
+} from './SupplierPayablesPanel';
+import {
+  arrangementLabel,
+  branchCoverageLabel,
+  defaultTimingForTerms,
+  paymentTimingLabel,
+  supplierCoversBranch,
+  type SupplierPatchPayload
+} from '../../lib/supplier-formatting';
+import {
+  SupplierCoverageTermsFields,
+  validateSupplierCoverageTerms,
+  type SupplierCoverageTermsValue
+} from './SupplierCoverageTermsFields';
+import { usePersistedState } from '../../lib/usePersistedState';
+import { AgedSupplierAnalysisReport } from '../reports/AdminExtraReports';
 
 interface SuppliersConsignmentTabProps {
+  activeRole: RoleType;
+  branches: BranchInfo[];
+  currentBranch: BranchInfo;
   suppliers: SupplierRecord[];
   products: ProductMasterRecord[];
-  onAddSupplier: (supplier: SupplierRecord) => void;
+  onAddSupplier: (
+    supplier: Partial<SupplierRecord> & { name: string; terms: 'COD' | 'CONS' }
+  ) => Promise<SupplierRecord>;
+  onUpdateSupplier: (supplierId: string, patch: SupplierPatchPayload) => Promise<SupplierRecord>;
+  onOpenRequestStock?: (supplierId?: string) => void;
+  payables?: SupplierPayableRecord[];
+  catalogItems?: SupplierCatalogItemRecord[];
+  onRecordPayablePayment?: (
+    payableId: string,
+    payload: {
+      amount: number;
+      method: SupplierPaymentMethod;
+      referenceNo?: string;
+      notes?: string;
+    }
+  ) => Promise<void>;
+  onReviewCatalogItem?: (
+    catalogId: string,
+    payload: {
+      decision: 'APPROVE' | 'REJECT';
+      retailPrice?: number;
+      wholesalePrice?: number;
+      barcode?: string;
+      minStockAlert?: number;
+      rejectionReason?: string;
+    }
+  ) => Promise<void>;
+  focusCatalogKey?: number;
   branchName: string;
   branchTin: string;
 }
 
+const SUPPLIER_VIEWS = ['stock-card', 'payables', 'aged', 'payments', 'catalog'] as const;
+
 export function SuppliersConsignmentTab({
+  activeRole,
+  branches,
+  currentBranch,
   suppliers,
   products,
   onAddSupplier,
+  onUpdateSupplier,
+  onOpenRequestStock,
+  payables = [],
+  catalogItems = [],
+  onRecordPayablePayment,
+  onReviewCatalogItem,
+  focusCatalogKey = 0,
   branchName,
   branchTin
 }: SuppliersConsignmentTabProps) {
-  // Default to EL RIMMS (2026007) to match Screenshot 200200.png immediately
-  const [selectedSupplierCode, setSelectedSupplierCode] = useState<string>('2026007');
+  const isAdmin = activeRole === 'ADMIN';
+  const [viewMode, setViewMode] = usePersistedState<
+    'stock-card' | 'payables' | 'aged' | 'payments' | 'catalog'
+  >(
+    'pasarabu-suppliers-view',
+    'stock-card',
+    SUPPLIER_VIEWS
+  );
+  useEffect(() => {
+    if (focusCatalogKey > 0) setViewMode('catalog');
+  }, [focusCatalogKey, setViewMode]);
+
+  const openPayablesCount = useMemo(
+    () => payables.filter((p) => p.status !== 'PAID').length,
+    [payables]
+  );
+  const overduePayablesCount = useMemo(
+    () => payables.filter((p) => p.isOverdue).length,
+    [payables]
+  );
+  const paymentHistoryCount = useMemo(
+    () => payables.reduce((sum, p) => sum + p.payments.length, 0),
+    [payables]
+  );
+  const pendingCatalogCount = useMemo(
+    () => catalogItems.filter((c) => c.approvalStatus === 'PENDING').length,
+    [catalogItems]
+  );
+  const [selectedSupplierCode, setSelectedSupplierCode] = usePersistedState<string>(
+    'pasarabu-admin-supplier-code',
+    ''
+  );
   const [withBalanceOnly, setWithBalanceOnly] = useState<boolean>(false);
   const [showVoucherModal, setShowVoucherModal] = useState<boolean>(false);
   const [showDirectoryModal, setShowDirectoryModal] = useState<boolean>(false);
+  const [showMoreMenu, setShowMoreMenu] = useState<boolean>(false);
 
   // New Supplier Form State
-  const [newSupCode, setNewSupCode] = useState<string>('2026014');
+  const [newSupCode, setNewSupCode] = useState<string>('');
   const [newSupName, setNewSupName] = useState<string>('');
   const [newSupTin, setNewSupTin] = useState<string>('');
-  const [newSupTerms, setNewSupTerms] = useState<SupplierTerms>('CONS');
+  const [newSupAddress, setNewSupAddress] = useState<string>('');
   const [newSupContact, setNewSupContact] = useState<string>('');
   const [newSupPhone, setNewSupPhone] = useState<string>('');
+  const [newSupConfig, setNewSupConfig] = useState<SupplierCoverageTermsValue>({
+    terms: 'CONS',
+    branchScope: isAdmin ? 'ALL_BRANCHES' : 'SELECTED_BRANCHES',
+    branchIds: isAdmin ? [] : currentBranch.id ? [currentBranch.id] : [],
+    paymentTiming: 'BI_MONTHLY',
+    paymentNetDays: '',
+    paymentTermsNote: ''
+  });
+  const [createError, setCreateError] = useState<string>('');
+  const [savingCreate, setSavingCreate] = useState<boolean>(false);
+
+  // Admin Edit Coverage, Profile & Terms Modal State
+  const [editingSupplier, setEditingSupplier] = useState<SupplierRecord | null>(null);
+  const [editSupName, setEditSupName] = useState<string>('');
+  const [editSupTin, setEditSupTin] = useState<string>('');
+  const [editSupAddress, setEditSupAddress] = useState<string>('');
+  const [editSupContact, setEditSupContact] = useState<string>('');
+  const [editSupPhone, setEditSupPhone] = useState<string>('');
+  const [editConfig, setEditConfig] = useState<SupplierCoverageTermsValue>({
+    terms: 'CONS',
+    branchScope: 'ALL_BRANCHES',
+    branchIds: [],
+    paymentTiming: 'BI_MONTHLY',
+    paymentNetDays: '',
+    paymentTermsNote: ''
+  });
+  const [editError, setEditError] = useState<string>('');
+  const [savingEdit, setSavingEdit] = useState<boolean>(false);
+
+  const openEditCoverage = (sup: SupplierRecord) => {
+    setEditingSupplier(sup);
+    setEditSupName(sup.name || '');
+    setEditSupTin(sup.tinNo && sup.tinNo !== '—' ? sup.tinNo : '');
+    setEditSupAddress(sup.address && sup.address !== '—' ? sup.address : '');
+    setEditSupContact(sup.contactPerson && sup.contactPerson !== '—' ? sup.contactPerson : '');
+    setEditSupPhone(sup.phone && sup.phone !== '—' ? sup.phone : '');
+    setEditConfig({
+      terms: sup.terms,
+      branchScope: sup.branchScope ?? 'ALL_BRANCHES',
+      branchIds: sup.branchIds ?? [],
+      paymentTiming: sup.paymentTiming ?? defaultTimingForTerms(sup.terms),
+      paymentNetDays: sup.paymentNetDays != null ? String(sup.paymentNetDays) : '',
+      paymentTermsNote: sup.paymentTermsNote ?? ''
+    });
+    setEditError('');
+  };
 
   const activeSupplier = useMemo(
     () => suppliers.find((s) => s.code === selectedSupplierCode) || suppliers[0],
     [suppliers, selectedSupplierCode]
   );
 
+  const activeSupplierCoversCurrent = activeSupplier
+    ? supplierCoversBranch(activeSupplier, currentBranch.id)
+    : true;
+
+  const effectiveSupplierCode = selectedSupplierCode || activeSupplier?.code || '';
+
   // Stock Card Rows (Screenshot 200200.png)
   const stockCardProducts = useMemo(() => {
     return products.filter((p) => {
-      if (selectedSupplierCode !== 'ALL' && p.supplierCode !== selectedSupplierCode) {
+      if (effectiveSupplierCode !== 'ALL' && p.supplierCode !== effectiveSupplierCode) {
         return false;
       }
       if (withBalanceOnly && computeEndingBalance(p) <= 0) {
@@ -62,7 +216,7 @@ export function SuppliersConsignmentTab({
       }
       return true;
     });
-  }, [products, selectedSupplierCode, withBalanceOnly]);
+  }, [products, effectiveSupplierCode, withBalanceOnly]);
 
   // Stock Card Totals & Automated Consignment Settlement Calculation
   const stockCardSummary = useMemo(() => {
@@ -154,98 +308,317 @@ export function SuppliersConsignmentTab({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `general-stocks-${activeSupplier.name.toLowerCase().replace(/\s+/g, '-')}.csv`;
+    a.download = `general-stocks-${(activeSupplier?.name || 'suppliers').toLowerCase().replace(/\s+/g, '-')}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
 
   return (
     <div className="flex h-full flex-col bg-slate-950 text-slate-100">
-      {/* 1. CLEAN TOP FILTER & ACTION STRIP (Single Compact Row) */}
-      <div className="flex items-center justify-between gap-2 border-b border-slate-800 bg-slate-900/70 px-3 py-2 shrink-0">
-        {/* Left: Supplier Dropdown + With Balance Only */}
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2">
-            <label
-              htmlFor="supplier-stock-card-select"
-              className="text-xs font-medium text-slate-400"
+      {/* 1. CLEAN TOP FILTER & ACTION STRIP */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-800 bg-slate-900/70 px-4 py-2.5 shrink-0">
+        {/* Left: View Switcher + Supplier Picker */}
+        <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+          <div className="inline-flex max-w-full overflow-x-auto no-scrollbar rounded-lg border border-slate-800 bg-slate-950 p-0.5 text-xs">
+            <button
+              type="button"
+              onClick={() => setViewMode('stock-card')}
+              className={`h-8 rounded-md px-3 font-medium whitespace-nowrap active:scale-[0.97] transition-[background-color,color,transform] duration-150 cursor-pointer ${
+                viewMode === 'stock-card'
+                  ? 'bg-slate-800 text-white'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
             >
-              Supplier:
-            </label>
-            <select
-              id="supplier-stock-card-select"
-              aria-label="Supplier Stock Card Filter"
-              value={selectedSupplierCode}
-              onChange={(e) => setSelectedSupplierCode(e.target.value)}
-              className="h-7 rounded-md border border-slate-700 bg-slate-950 px-2.5 text-xs font-semibold text-white focus:border-amber-500 focus:outline-hidden cursor-pointer"
+              Supplier stock
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('payables')}
+              className={`inline-flex h-8 items-center gap-1.5 rounded-md px-3 font-medium whitespace-nowrap active:scale-[0.97] transition-[background-color,color,transform] duration-150 cursor-pointer ${
+                viewMode === 'payables'
+                  ? 'bg-slate-800 text-white'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
             >
-              {suppliers.map((sup) => (
-                <option key={sup.id} value={sup.code}>
-                  {sup.name} ({sup.terms})
-                </option>
-              ))}
-              <option value="ALL">ALL SUPPLIERS (CONSOLIDATED)</option>
-            </select>
+              <span>Bills to pay</span>
+              {openPayablesCount > 0 && (
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold text-white tabular-nums leading-none ${
+                    overduePayablesCount > 0 ? 'bg-rose-600' : 'bg-amber-600'
+                  }`}
+                >
+                  {openPayablesCount}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('aged')}
+              className={`inline-flex h-8 items-center gap-1.5 rounded-md px-3 font-medium whitespace-nowrap active:scale-[0.97] transition-[background-color,color,transform] duration-150 cursor-pointer ${
+                viewMode === 'aged'
+                  ? 'bg-slate-800 text-white'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <span>Aged payables</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('payments')}
+              className={`inline-flex h-8 items-center gap-1.5 rounded-md px-3 font-medium whitespace-nowrap active:scale-[0.97] transition-[background-color,color,transform] duration-150 cursor-pointer ${
+                viewMode === 'payments'
+                  ? 'bg-slate-800 text-white'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <span>Payment history</span>
+              {paymentHistoryCount > 0 && (
+                <span className="rounded-full bg-slate-200 dark:bg-slate-700 px-1.5 py-0.5 text-[11px] font-bold text-slate-700 dark:text-slate-100 tabular-nums leading-none">
+                  {paymentHistoryCount}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('catalog')}
+              className={`inline-flex h-8 items-center gap-1.5 rounded-md px-3 font-medium whitespace-nowrap active:scale-[0.97] transition-[background-color,color,transform] duration-150 cursor-pointer ${
+                viewMode === 'catalog'
+                  ? 'bg-slate-800 text-white'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <span>Product offers</span>
+              {pendingCatalogCount > 0 && (
+                <span className="rounded-full bg-orange-600 px-1.5 py-0.5 text-[11px] font-bold text-white tabular-nums leading-none">
+                  {pendingCatalogCount}
+                </span>
+              )}
+            </button>
           </div>
 
-          <label className="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none whitespace-nowrap">
-            <input
-              type="checkbox"
-              checked={withBalanceOnly}
-              onChange={(e) => setWithBalanceOnly(e.target.checked)}
-              className="h-3.5 w-3.5 rounded border-slate-700 bg-slate-950 accent-amber-500"
-            />
-            <span>With Balance Only</span>
-          </label>
+          {viewMode === 'stock-card' && (
+            <>
+              <div className="flex items-center gap-2 min-w-0">
+                <label
+                  htmlFor="supplier-stock-card-select"
+                  className="hidden sm:inline text-xs font-medium text-slate-400"
+                >
+                  Supplier
+                </label>
+                <select
+                  id="supplier-stock-card-select"
+                  aria-label="Supplier Stock Filter"
+                  value={selectedSupplierCode || activeSupplier?.code || ''}
+                  onChange={(e) => setSelectedSupplierCode(e.target.value)}
+                  className="h-9 max-w-[260px] sm:max-w-xs rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs font-semibold text-white focus:border-amber-500 focus:outline-hidden cursor-pointer"
+                >
+                  {suppliers.map((sup) => (
+                    <option key={sup.id} value={sup.code}>
+                      {sup.name} ({arrangementLabel(sup.terms)})
+                    </option>
+                  ))}
+                  <option value="ALL">All suppliers combined</option>
+                </select>
+              </div>
+
+              {activeSupplier && selectedSupplierCode !== 'ALL' && (
+                <div className="hidden xl:flex items-center gap-1.5 text-xs text-slate-400">
+                  <span className="rounded-md bg-slate-800 px-2 py-1 font-medium text-slate-200">
+                    {paymentTimingLabel(activeSupplier)} · {branchCoverageLabel(activeSupplier, branches)}
+                  </span>
+                  {!activeSupplierCoversCurrent && (
+                    <span className="rounded-md border border-amber-500/40 bg-amber-500/15 px-2 py-1 font-semibold text-amber-300">
+                      History only in {currentBranch.shortName}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              <label className="flex h-9 items-center gap-2 rounded-lg px-2 text-xs text-slate-300 cursor-pointer select-none whitespace-nowrap">
+                <input
+                  type="checkbox"
+                  checked={withBalanceOnly}
+                  onChange={(e) => setWithBalanceOnly(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-700 bg-slate-950 accent-amber-500"
+                />
+                <span>In stock only</span>
+              </label>
+            </>
+          )}
         </div>
 
-        {/* Right: Directory, Export, & Vendor Portal */}
+        {/* Right: 1 Primary CTA + Clean More Menu */}
         <div className="flex items-center gap-2">
+          {onOpenRequestStock && activeSupplier && selectedSupplierCode !== 'ALL' && activeSupplierCoversCurrent && (
+            <button
+              type="button"
+              onClick={() => onOpenRequestStock(activeSupplier.id)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-orange-700 px-3.5 text-xs font-semibold text-white hover:bg-orange-800 active:scale-[0.97] transition-[background-color,transform] duration-150 cursor-pointer whitespace-nowrap"
+            >
+              <PackagePlus className="h-4 w-4" aria-hidden="true" />
+              <span>Request stock</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => setShowDirectoryModal(true)}
-            className="inline-flex h-7 items-center gap-1.5 rounded-md border border-slate-700 bg-slate-800/90 px-2.5 text-xs font-medium text-slate-200 hover:bg-slate-800 cursor-pointer whitespace-nowrap"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-orange-600 px-3 text-xs font-semibold text-white hover:bg-orange-700 active:scale-[0.97] transition-[background-color,transform] duration-150 cursor-pointer whitespace-nowrap"
           >
-            <Building2 className="h-3.5 w-3.5 text-slate-400" />
-            <span>Supplier Directory ({suppliers.length})</span>
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Add Supplier</span>
           </button>
 
           <button
             type="button"
-            onClick={handleExportCsv}
-            className="inline-flex h-7 items-center gap-1.5 rounded-md border border-slate-700 bg-slate-800/90 px-2.5 text-xs font-medium text-slate-200 hover:bg-slate-800 cursor-pointer whitespace-nowrap"
+            onClick={() => setShowDirectoryModal(true)}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/90 px-3 text-xs font-medium text-slate-200 hover:bg-slate-800 active:scale-[0.97] transition-[background-color,transform] duration-150 cursor-pointer whitespace-nowrap"
           >
-            <FileSpreadsheet className="h-3.5 w-3.5 text-slate-400" />
-            <span>Export CSV</span>
+            <Building2 className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+            <span>Suppliers ({suppliers.length})</span>
           </button>
 
-          <Link
-            href="/supplier-portal"
-            className="inline-flex h-7 items-center gap-1.5 rounded-md border border-slate-700 bg-slate-800/90 px-2.5 text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-white whitespace-nowrap"
-          >
-            <ExternalLink className="h-3.5 w-3.5 text-slate-400" />
-            <span>Vendor Portal</span>
-          </Link>
+          <div className="relative">
+            <button
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded={showMoreMenu}
+              onClick={() => setShowMoreMenu((prev) => !prev)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/90 px-3 text-xs font-medium text-slate-200 hover:bg-slate-800 active:scale-[0.97] transition-[background-color,transform] duration-150 cursor-pointer whitespace-nowrap"
+            >
+              <MoreHorizontal className="h-4 w-4 text-slate-400" aria-hidden="true" />
+              <span>More</span>
+            </button>
+
+            {showMoreMenu && (
+              <>
+                <div
+                  className="fixed inset-0 z-30"
+                  onClick={() => setShowMoreMenu(false)}
+                  aria-hidden="true"
+                />
+                <div
+                  role="menu"
+                  className="absolute right-0 top-full z-40 mt-1.5 w-56 rounded-xl border border-border bg-card p-1.5 shadow-lg space-y-0.5 text-xs text-foreground"
+                >
+                  {isAdmin && activeSupplier && selectedSupplierCode !== 'ALL' && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setShowMoreMenu(false);
+                        openEditCoverage(activeSupplier);
+                      }}
+                      className="flex h-9 w-full items-center gap-2 rounded-lg px-2.5 text-left font-medium text-foreground hover:bg-accent cursor-pointer"
+                    >
+                      <Settings2 className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                      <span>Edit terms &amp; branches</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setShowMoreMenu(false);
+                      handleExportCsv();
+                    }}
+                    className="flex h-9 w-full items-center gap-2 rounded-lg px-2.5 text-left font-medium text-foreground hover:bg-accent cursor-pointer"
+                  >
+                    <FileSpreadsheet className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                    <span>Download Excel (CSV)</span>
+                  </button>
+                  {isAdmin && (
+                    <Link
+                      href="/supplier-portal"
+                      role="menuitem"
+                      onClick={() => setShowMoreMenu(false)}
+                      className="flex h-9 w-full items-center gap-2 rounded-lg px-2.5 text-left font-medium text-foreground hover:bg-accent"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                      <span>Preview supplier portal</span>
+                    </Link>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </div>
 
-      {/* 2. FULL GENERAL STOCKS INVENTORY CARD TABLE (Screenshot 200200.png) */}
+      {/* 2. ACTIVE VIEW: PAYABLES / PAYMENT HISTORY / CATALOG OFFERS / STOCK CARD */}
+      {viewMode === 'payables' && onRecordPayablePayment ? (
+        <SupplierPayablesPanel payables={payables} onRecordPayment={onRecordPayablePayment} />
+      ) : viewMode === 'aged' ? (
+        <div className="flex-1 overflow-auto p-4 sm:p-5 bg-slate-950">
+          <AgedSupplierAnalysisReport payables={payables} branch={currentBranch} />
+        </div>
+      ) : viewMode === 'payments' ? (
+        <SupplierPaymentHistoryPanel payables={payables} />
+      ) : viewMode === 'catalog' && onReviewCatalogItem ? (
+        <SupplierCatalogReviewPanel
+          catalogItems={catalogItems}
+          isAdmin={isAdmin}
+          onReviewItem={onReviewCatalogItem}
+        />
+      ) : (
+        <>
+      {/* 2. SUPPLIER STOCK TABLE */}
       <div className="flex-1 overflow-auto bg-slate-950">
-        <table className="w-full border-collapse text-left text-xs">
-          <thead className="sticky top-0 z-10 border-b border-slate-800 bg-slate-900/95 text-[11px] font-semibold uppercase tracking-wider text-slate-400 backdrop-blur-xs">
+        {stockCardProducts.length === 0 ? (
+          <div className="flex h-full min-h-[260px] flex-col items-center justify-center gap-3 p-8 text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-800 bg-slate-900/70 text-slate-400">
+              <Building2 className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <div className="space-y-1 max-w-sm">
+              <h3 className="text-sm font-semibold text-white">
+                {selectedSupplierCode === 'ALL'
+                  ? 'No supplier products found'
+                  : `No products assigned to ${activeSupplier?.name || 'this supplier'} yet`}
+              </h3>
+              <p className="text-xs text-slate-400">
+                {withBalanceOnly
+                  ? 'Turn off "In stock only" to see zero-stock items, or pick another supplier above.'
+                  : 'Pick another supplier from the dropdown above, or send a stock request to get started.'}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+              {selectedSupplierCode !== 'ALL' && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedSupplierCode('ALL')}
+                  className="inline-flex h-9 items-center rounded-lg border border-slate-700 bg-slate-800 px-3.5 text-xs font-medium text-slate-200 hover:bg-slate-700 active:scale-[0.97] cursor-pointer"
+                >
+                  Show all suppliers
+                </button>
+              )}
+              {onOpenRequestStock && activeSupplier && selectedSupplierCode !== 'ALL' && activeSupplierCoversCurrent && (
+                <button
+                  type="button"
+                  onClick={() => onOpenRequestStock(activeSupplier.id)}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 text-xs font-semibold text-white hover:bg-emerald-800 active:scale-[0.97] cursor-pointer"
+                >
+                  <PackagePlus className="h-4 w-4" aria-hidden="true" />
+                  <span>Request stock</span>
+                </button>
+              )}
+            </div>
+          </div>
+        ) : (
+        <table className="w-full border-collapse text-left text-[13px]">
+          <thead className="sticky top-0 z-10 border-b border-slate-800 bg-slate-900/95 text-xs font-semibold text-slate-400 backdrop-blur-xs">
             <tr>
-              <th className="px-2.5 py-2">Item Code</th>
-              <th className="px-2.5 py-2">Item Name</th>
-              <th className="px-2 py-2 text-center">UOM</th>
-              <th className="px-2.5 py-2 text-right">U.Cost</th>
-              <th className="px-2.5 py-2 text-right">S.Price</th>
-              <th className="px-2.5 py-2 text-right">Beginning</th>
-              <th className="px-2.5 py-2 text-right">Delivered</th>
-              <th className="px-2.5 py-2 text-right">Sales</th>
-              <th className="px-2.5 py-2 text-right">Pullout</th>
-              <th className="px-2.5 py-2 text-right">Return</th>
-              <th className="px-2.5 py-2 text-right">Adj</th>
-              <th className="px-2.5 py-2 text-right">Ending Balance</th>
+              <th className="px-3 py-2.5">Barcode</th>
+              <th className="px-3 py-2.5">Product</th>
+              <th className="px-2.5 py-2.5 text-center">Unit</th>
+              <th className="px-3 py-2.5 text-right">Cost</th>
+              <th className="px-3 py-2.5 text-right">Retail</th>
+              <th className="px-3 py-2.5 text-right">Starting</th>
+              <th className="px-3 py-2.5 text-right">Delivered</th>
+              <th className="px-3 py-2.5 text-right">Sold</th>
+              <th className="px-3 py-2.5 text-right">Pullout</th>
+              <th className="px-3 py-2.5 text-right">Returned</th>
+              <th className="px-3 py-2.5 text-right">Adjust</th>
+              <th className="px-3 py-2.5 text-right">On shelf</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-800/60">
@@ -253,38 +626,38 @@ export function SuppliersConsignmentTab({
               const bal = computeEndingBalance(p);
               return (
                 <tr key={p.id} className="hover:bg-slate-900/80 transition-colors">
-                  <td className="px-2.5 py-2 font-mono text-slate-300 whitespace-nowrap">{p.barcode}</td>
-                  <td className="px-2.5 py-2 whitespace-nowrap font-medium text-white">
+                  <td className="px-3 py-2.5 font-mono text-xs text-slate-300 whitespace-nowrap">{p.barcode}</td>
+                  <td className="px-3 py-2.5 whitespace-nowrap font-medium text-white">
                     {p.itemName}
                   </td>
-                  <td className="px-2 py-2 text-center font-mono text-slate-400">{p.uom}</td>
-                  <td className="px-2.5 py-2 text-right tabular-nums text-slate-300">
-                    ₱{p.unitCost.toFixed(2)}
+                  <td className="px-2.5 py-2.5 text-center font-mono text-xs text-slate-400">{p.uom}</td>
+                  <td className="px-3 py-2.5 text-right tabular-nums text-slate-300">
+                    ₱{p.unitCost.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </td>
-                  <td className="px-2.5 py-2 text-right tabular-nums text-slate-200">
-                    ₱{p.retailPrice.toFixed(2)}
+                  <td className="px-3 py-2.5 text-right tabular-nums text-slate-200">
+                    ₱{p.retailPrice.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </td>
-                  <td className="px-2.5 py-2 text-right tabular-nums text-slate-300">
-                    {p.beginningQty.toFixed(2)}
+                  <td className="px-3 py-2.5 text-right tabular-nums text-slate-300">
+                    {p.beginningQty.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </td>
-                  <td className="px-2.5 py-2 text-right tabular-nums text-slate-300">
-                    {p.deliveriesQty.toFixed(2)}
+                  <td className="px-3 py-2.5 text-right tabular-nums text-slate-300">
+                    {p.deliveriesQty.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </td>
-                  <td className="px-2.5 py-2 text-right tabular-nums font-semibold text-white">
-                    {p.salesQty.toFixed(2)}
+                  <td className="px-3 py-2.5 text-right tabular-nums font-semibold text-white">
+                    {p.salesQty.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </td>
-                  <td className="px-2.5 py-2 text-right tabular-nums text-slate-400">
-                    {p.pulloutQty}
+                  <td className="px-3 py-2.5 text-right tabular-nums text-slate-400">
+                    {p.pulloutQty.toLocaleString('en-PH')}
                   </td>
-                  <td className="px-2.5 py-2 text-right tabular-nums text-slate-500">
-                    {p.returnQty.toFixed(2)}
+                  <td className="px-3 py-2.5 text-right tabular-nums text-slate-500">
+                    {p.returnQty.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </td>
-                  <td className="px-2.5 py-2 text-right tabular-nums text-slate-500">
-                    {p.adjustmentQty}
+                  <td className="px-3 py-2.5 text-right tabular-nums text-slate-500">
+                    {p.adjustmentQty.toLocaleString('en-PH')}
                   </td>
-                  <td className="px-2.5 py-2 text-right tabular-nums">
-                    <span className="inline-flex items-center rounded bg-emerald-500/10 px-2 py-0.5 font-semibold text-emerald-400">
-                      {bal.toFixed(2)}
+                  <td className="px-3 py-2.5 text-right tabular-nums">
+                    <span className="inline-flex items-center rounded-md bg-emerald-500/10 px-2 py-0.5 font-semibold text-emerald-400">
+                      {bal.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </span>
                   </td>
                 </tr>
@@ -293,52 +666,54 @@ export function SuppliersConsignmentTab({
           </tbody>
           <tfoot className="sticky bottom-0 border-t border-slate-700 bg-slate-900 tabular-nums text-xs font-semibold text-white">
             <tr>
-              <td colSpan={3} className="px-2.5 py-2 text-right text-slate-400">
-                STOCK CARD TOTALS:
+              <td colSpan={3} className="px-3 py-2.5 text-right text-slate-400">
+                Totals
               </td>
-              <td className="px-2.5 py-2 text-right text-slate-300">
-                ₱{stockCardSummary.sumUnitCost.toFixed(2)}
+              <td className="px-3 py-2.5 text-right text-slate-300">
+                ₱{stockCardSummary.sumUnitCost.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </td>
-              <td className="px-2.5 py-2 text-right text-slate-500">—</td>
-              <td className="px-2.5 py-2 text-right text-slate-300">
-                {stockCardSummary.sumBeg.toFixed(2)}
+              <td className="px-3 py-2.5 text-right text-slate-500">—</td>
+              <td className="px-3 py-2.5 text-right text-slate-300">
+                {stockCardSummary.sumBeg.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </td>
-              <td className="px-2.5 py-2 text-right text-slate-300">
-                {stockCardSummary.sumDel.toFixed(2)}
+              <td className="px-3 py-2.5 text-right text-slate-300">
+                {stockCardSummary.sumDel.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </td>
-              <td className="px-2.5 py-2 text-right text-white">
-                {stockCardSummary.sumSales.toFixed(2)}
+              <td className="px-3 py-2.5 text-right text-white">
+                {stockCardSummary.sumSales.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </td>
-              <td className="px-2.5 py-2 text-right text-slate-300">
-                {stockCardSummary.sumPullout}
+              <td className="px-3 py-2.5 text-right text-slate-300">
+                {stockCardSummary.sumPullout.toLocaleString('en-PH')}
               </td>
-              <td className="px-2.5 py-2 text-right text-slate-500">
-                {stockCardSummary.sumReturn.toFixed(2)}
+              <td className="px-3 py-2.5 text-right text-slate-500">
+                {stockCardSummary.sumReturn.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </td>
-              <td className="px-2.5 py-2 text-right text-slate-500">
-                {stockCardSummary.sumAdj}
+              <td className="px-3 py-2.5 text-right text-slate-500">
+                {stockCardSummary.sumAdj.toLocaleString('en-PH')}
               </td>
-              <td className="px-2.5 py-2 text-right text-emerald-400 whitespace-nowrap">
-                {stockCardSummary.sumBal.toFixed(2)} (₱
+              <td className="px-3 py-2.5 text-right text-emerald-400 whitespace-nowrap">
+                {stockCardSummary.sumBal.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (₱
                 {stockCardSummary.sumEndingCostValue.toLocaleString('en-PH', {
-                  minimumFractionDigits: 2
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2
                 })}
                 )
               </td>
             </tr>
           </tfoot>
         </table>
+        )}
       </div>
 
-      {/* 3. BOTTOM SETTLEMENT BOX: [Units Sold × Agreed Cost - Pullout Deductions = Net Remittance Due] */}
-      <div className="flex items-center justify-between gap-3 border-t border-slate-800 bg-slate-900 pl-14 pr-4 py-2 text-xs shrink-0 tabular-nums">
-        <div className="flex items-center gap-3 overflow-x-auto no-scrollbar whitespace-nowrap">
+      {/* 3. BOTTOM PAYOUT SUMMARY BAR */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 bg-slate-900 px-4 py-2.5 text-xs shrink-0 tabular-nums">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="font-semibold text-slate-300">
-            Settlement ({selectedSupplierCode === 'ALL' ? 'All' : activeSupplier.name}):
+            Payout ({selectedSupplierCode === 'ALL' ? 'All suppliers' : activeSupplier?.name || 'None'})
           </span>
 
           <span className="text-slate-400">
-            Units Sold ({stockCardSummary.sumSales} pcs) × Agreed Cost:{' '}
+            Sold ({stockCardSummary.sumSales}):{' '}
             <strong className="text-white">
               ₱{stockCardSummary.grossSalesAtCost.toLocaleString('en-PH', { minimumFractionDigits: 2 })}
             </strong>
@@ -347,7 +722,7 @@ export function SuppliersConsignmentTab({
           <span className="text-slate-600">−</span>
 
           <span className="text-slate-400">
-            Pullout Deductions ({stockCardSummary.sumPullout} pcs):{' '}
+            Returns ({stockCardSummary.sumPullout}):{' '}
             <strong className="text-slate-300">
               ₱{stockCardSummary.pulloutDeductionsAtCost.toLocaleString('en-PH', { minimumFractionDigits: 2 })}
             </strong>
@@ -355,8 +730,8 @@ export function SuppliersConsignmentTab({
 
           <span className="text-slate-600">=</span>
 
-          <span className="inline-flex items-center gap-1.5 rounded border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5">
-            <span className="text-amber-300">Net Remittance Due:</span>
+          <span className="inline-flex items-center gap-1.5 rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1">
+            <span className="text-amber-300">Amount to pay:</span>
             <strong className="text-amber-400">
               ₱{stockCardSummary.netRemittanceDue.toLocaleString('en-PH', { minimumFractionDigits: 2 })}
             </strong>
@@ -365,21 +740,24 @@ export function SuppliersConsignmentTab({
 
         <button
           type="button"
+          disabled={stockCardProducts.length === 0}
           onClick={() => setShowVoucherModal(true)}
-          className="inline-flex h-7 items-center gap-1.5 rounded-md bg-amber-600 px-3 text-xs font-semibold text-white hover:bg-amber-500 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-amber-600 px-3.5 text-xs font-semibold text-white hover:bg-amber-500 disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.97] transition-[background-color,transform] duration-150 cursor-pointer whitespace-nowrap shrink-0"
         >
-          <Printer className="h-3.5 w-3.5" />
-          <span>[Print Settlement Slip]</span>
+          <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Print payout slip</span>
         </button>
       </div>
+        </>
+      )}
 
       {/* 4. MODAL: PRINTABLE SETTLEMENT SLIP WITH 3 OFFICIAL SIGN-OFFS (Screenshot 200200.png) */}
       {showVoucherModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs print:static print:bg-white print:p-0">
           <div id="printable-voucher" className="w-full max-w-4xl overflow-hidden rounded-lg border border-slate-700 bg-white text-slate-900 shadow-2xl print:border-none print:shadow-none print:max-w-full">
-            <div className="flex items-center justify-between border-b border-slate-200 bg-slate-900 px-5 py-3 text-white print:hidden">
+            <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-3 text-slate-900 print:hidden">
               <div className="flex items-center gap-2">
-                <Printer className="h-4 w-4 text-amber-400" />
+                <Printer className="h-4 w-4 text-emerald-700" />
                 <span className="text-xs font-semibold">
                   General Stocks Inventory & Consignment Settlement Slip
                 </span>
@@ -395,7 +773,7 @@ export function SuppliersConsignmentTab({
                 <button
                   type="button"
                   onClick={() => setShowVoucherModal(false)}
-                  className="rounded bg-slate-800 px-3 py-1 text-xs text-slate-300 hover:bg-slate-700 cursor-pointer"
+                  className="rounded border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
                 >
                   Close
                 </button>
@@ -406,7 +784,7 @@ export function SuppliersConsignmentTab({
               <div className="flex flex-wrap justify-between gap-4 border-b-2 border-slate-900 pb-3">
                 <div>
                   <div className="text-base font-black text-slate-900">
-                    BEST4GOODS / PASARABU PASALUBONG STORE
+                    PASARABU RETAIL &amp; WHOLESALE STORE
                   </div>
                   <div className="text-xs font-bold text-slate-700">
                     GENERAL STOCKS INVENTORY & SETTLEMENT VOUCHER
@@ -417,10 +795,15 @@ export function SuppliersConsignmentTab({
                 </div>
                 <div className="text-right text-[11px]">
                   <div className="font-bold">
-                    SUPPLIER: {selectedSupplierCode === 'ALL' ? 'ALL SUPPLIERS' : `${activeSupplier.name} (${activeSupplier.terms})`}
+                    SUPPLIER:{' '}
+                    {selectedSupplierCode === 'ALL'
+                      ? 'ALL SUPPLIERS'
+                      : activeSupplier
+                        ? `${activeSupplier.name} (${arrangementLabel(activeSupplier.terms)} · ${paymentTimingLabel(activeSupplier)})`
+                        : '—'}
                   </div>
                   <div>DATE: 10/28/2026 20:01 • Page 1 of 1</div>
-                  <div>TIN: {activeSupplier.tinNo}</div>
+                  <div>TIN: {activeSupplier?.tinNo || '—'}</div>
                 </div>
               </div>
 
@@ -451,15 +834,15 @@ export function SuppliersConsignmentTab({
                         <td className="py-1.5">{p.barcode}</td>
                         <td className="py-1.5 font-semibold">{p.itemName}</td>
                         <td className="py-1.5 text-center">{p.uom}</td>
-                        <td className="py-1.5 text-right">{p.unitCost.toFixed(2)}</td>
-                        <td className="py-1.5 text-right">{p.retailPrice.toFixed(2)}</td>
-                        <td className="py-1.5 text-right">{p.beginningQty.toFixed(2)}</td>
-                        <td className="py-1.5 text-right font-bold">{p.salesQty.toFixed(2)}</td>
-                        <td className="py-1.5 text-right">{p.pulloutQty}</td>
-                        <td className="py-1.5 text-right">{p.deliveriesQty.toFixed(2)}</td>
-                        <td className="py-1.5 text-right font-bold">{bal.toFixed(2)}</td>
+                        <td className="py-1.5 text-right">{p.unitCost.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                        <td className="py-1.5 text-right">{p.retailPrice.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                        <td className="py-1.5 text-right">{p.beginningQty.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                        <td className="py-1.5 text-right font-bold">{p.salesQty.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                        <td className="py-1.5 text-right">{p.pulloutQty.toLocaleString('en-PH')}</td>
+                        <td className="py-1.5 text-right">{p.deliveriesQty.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                        <td className="py-1.5 text-right font-bold">{bal.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                         <td className="py-1.5 text-right font-bold">
-                          ₱{netLine.toLocaleString('en-PH', { minimumFractionDigits: 2 })}
+                          ₱{netLine.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </td>
                       </tr>
                     );
@@ -470,15 +853,15 @@ export function SuppliersConsignmentTab({
                     <td colSpan={4} className="py-2 text-right">
                       TOTALS:
                     </td>
-                    <td className="py-2 text-right">{stockCardSummary.sumUnitCost.toFixed(2)}</td>
+                    <td className="py-2 text-right">{stockCardSummary.sumUnitCost.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                     <td className="py-2 text-right" />
-                    <td className="py-2 text-right">{stockCardSummary.sumBeg.toFixed(2)}</td>
-                    <td className="py-2 text-right">{stockCardSummary.sumSales.toFixed(2)}</td>
-                    <td className="py-2 text-right">{stockCardSummary.sumPullout}</td>
-                    <td className="py-2 text-right">{stockCardSummary.sumDel.toFixed(2)}</td>
-                    <td className="py-2 text-right">{stockCardSummary.sumBal.toFixed(2)}</td>
+                    <td className="py-2 text-right">{stockCardSummary.sumBeg.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                    <td className="py-2 text-right">{stockCardSummary.sumSales.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                    <td className="py-2 text-right">{stockCardSummary.sumPullout.toLocaleString('en-PH')}</td>
+                    <td className="py-2 text-right">{stockCardSummary.sumDel.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                    <td className="py-2 text-right">{stockCardSummary.sumBal.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                     <td className="py-2 text-right text-emerald-800">
-                      ₱{stockCardSummary.netRemittanceDue.toLocaleString('en-PH', { minimumFractionDigits: 2 })}
+                      ₱{stockCardSummary.netRemittanceDue.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </td>
                   </tr>
                 </tfoot>
@@ -488,7 +871,7 @@ export function SuppliersConsignmentTab({
               <div className="grid grid-cols-3 gap-8 pt-10 text-center text-xs">
                 <div>
                   <div className="border-b border-slate-900 pb-1 font-bold">
-                    {activeSupplier.contactPerson} ({activeSupplier.name})
+                    {activeSupplier?.contactPerson || 'Representative'} ({activeSupplier?.name || 'Supplier'})
                   </div>
                   <div className="mt-1 text-slate-600">Received by:</div>
                   <div className="mt-1 text-[10px] text-slate-500">PRINTED: 10/28/2026 20:01</div>
@@ -517,11 +900,9 @@ export function SuppliersConsignmentTab({
           <div className="w-full max-w-4xl overflow-hidden rounded-lg border border-slate-800 bg-slate-900 shadow-2xl text-xs">
             <div className="flex items-center justify-between border-b border-slate-800 bg-slate-950 px-5 py-3.5">
               <div>
-                <h3 className="text-sm font-semibold text-white">
-                  Supplier Directory (COD Outright vs. CONS Consignment)
-                </h3>
+                <h3 className="text-sm font-semibold text-white">Supplier Directory</h3>
                 <p className="text-slate-400">
-                  Click any supplier row to load their Stock Card, or register a new vendor below
+                  Manage purchase arrangements, payment timing, and branch delivery coverage
                 </p>
               </div>
               <button
@@ -534,120 +915,358 @@ export function SuppliersConsignmentTab({
             </div>
 
             <div className="p-5 space-y-5 max-h-[80vh] overflow-y-auto">
-              <table className="w-full border-collapse text-left">
-                <thead className="border-b border-slate-800 text-[11px] uppercase text-slate-400">
-                  <tr>
-                    <th className="py-2 px-3">Code</th>
-                    <th className="py-2 px-3">Supplier Name</th>
-                    <th className="py-2 px-3">TIN No</th>
-                    <th className="py-2 px-3">Terms</th>
-                    <th className="py-2 px-3">Contact Person</th>
-                    <th className="py-2 px-3">Settlement Schedule</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800/60">
-                  {suppliers.map((sup) => (
-                    <tr
-                      key={sup.id}
-                      onClick={() => {
-                        setSelectedSupplierCode(sup.code);
-                        setShowDirectoryModal(false);
-                      }}
-                      className="hover:bg-slate-800/60 cursor-pointer"
-                    >
-                      <td className="py-2 px-3 font-mono text-slate-300">{sup.code}</td>
-                      <td className="py-2 px-3 font-semibold text-white">{sup.name}</td>
-                      <td className="py-2 px-3 font-mono text-slate-400">{sup.tinNo}</td>
-                      <td className="py-2 px-3">
-                        <span
-                          className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-medium ${
-                            sup.terms === 'CONS'
-                              ? 'bg-amber-500/15 text-amber-300'
-                              : 'bg-slate-800 text-slate-300'
-                          }`}
-                        >
-                          {sup.terms}
-                        </span>
-                      </td>
-                      <td className="py-2 px-3 text-slate-300">
-                        {sup.contactPerson} ({sup.phone})
-                      </td>
-                      <td className="py-2 px-3 text-slate-400">{sup.cutoffSchedule}</td>
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left">
+                  <thead className="border-b border-slate-800 text-[11px] uppercase text-slate-400">
+                    <tr>
+                      <th className="py-2 px-3">Code</th>
+                      <th className="py-2 px-3">Supplier</th>
+                      <th className="py-2 px-3">Arrangement</th>
+                      <th className="py-2 px-3">Payment timing</th>
+                      <th className="py-2 px-3">Branch coverage</th>
+                      {isAdmin && <th className="py-2 px-3 text-right">Action</th>}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/60">
+                    {suppliers.map((sup) => (
+                      <tr
+                        key={sup.id}
+                        onClick={() => {
+                          setSelectedSupplierCode(sup.code);
+                          setShowDirectoryModal(false);
+                        }}
+                        className="hover:bg-slate-800/60 cursor-pointer"
+                      >
+                        <td className="py-2.5 px-3 font-mono text-slate-300 whitespace-nowrap">{sup.code}</td>
+                        <td className="py-2.5 px-3 font-semibold text-white">{sup.name}</td>
+                        <td className="py-2.5 px-3 whitespace-nowrap">
+                          <span
+                            className={`rounded px-2 py-0.5 text-[11px] font-medium ${
+                              sup.terms === 'CONS'
+                                ? 'bg-amber-500/15 text-amber-300'
+                                : 'bg-slate-800 text-slate-200'
+                            }`}
+                          >
+                            {arrangementLabel(sup.terms)}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3 text-slate-300">{paymentTimingLabel(sup)}</td>
+                        <td className="py-2.5 px-3 text-slate-300">
+                          {branchCoverageLabel(sup, branches)}
+                        </td>
+                        {isAdmin && (
+                          <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setShowDirectoryModal(false);
+                                openEditCoverage(sup);
+                              }}
+                              className="rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:bg-slate-700 cursor-pointer"
+                            >
+                              Edit coverage &amp; terms
+                            </button>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
 
-              {/* Quick Add Supplier Inline Form */}
+              {/* Register New Supplier Form */}
               <form
-                onSubmit={(e) => {
+                onSubmit={async (e) => {
                   e.preventDefault();
-                  if (!newSupName.trim()) return;
-                  onAddSupplier({
-                    id: `sup-${Date.now()}`,
-                    code: newSupCode,
-                    name: newSupName.toUpperCase(),
-                    tinNo: newSupTin || '000-000-000-000',
-                    terms: newSupTerms,
-                    contactPerson: newSupContact || 'Vendor Representative',
-                    phone: newSupPhone || '0917-000-0000',
-                    email: 'vendor@pasarabu.ph',
-                    address: 'Tagaytay / Cavite Supplier',
-                    bankDetails: 'BDO / GCash Remittance',
-                    cutoffSchedule:
-                      newSupTerms === 'CONS'
-                        ? '15th & 30th Bi-Monthly Consignment Cutoff'
-                        : 'Upon Delivery (Outright COD)',
-                    isActive: true
-                  });
-                  setSelectedSupplierCode(newSupCode);
-                  setNewSupName('');
-                  setShowDirectoryModal(false);
+                  if (!newSupName.trim()) {
+                    setCreateError('Enter a supplier name.');
+                    return;
+                  }
+                  const checked = validateSupplierCoverageTerms(newSupConfig, isAdmin);
+                  if (checked.error) {
+                    setCreateError(checked.error);
+                    return;
+                  }
+                  setCreateError('');
+                  setSavingCreate(true);
+                  try {
+                    const created = await onAddSupplier({
+                      code: newSupCode.trim() || undefined,
+                      name: newSupName.trim(),
+                      tinNo: newSupTin.trim() || undefined,
+                      contactPerson: newSupContact.trim() || undefined,
+                      phone: newSupPhone.trim() || undefined,
+                      address: newSupAddress.trim() || undefined,
+                      ...checked.payload
+                    });
+                    setSelectedSupplierCode(created.code);
+                    setNewSupCode('');
+                    setNewSupName('');
+                    setNewSupTin('');
+                    setNewSupAddress('');
+                    setNewSupContact('');
+                    setNewSupPhone('');
+                    setNewSupConfig({
+                      terms: 'CONS',
+                      branchScope: isAdmin ? 'ALL_BRANCHES' : 'SELECTED_BRANCHES',
+                      branchIds: isAdmin ? [] : currentBranch.id ? [currentBranch.id] : [],
+                      paymentTiming: 'BI_MONTHLY',
+                      paymentNetDays: '',
+                      paymentTermsNote: ''
+                    });
+                    setShowDirectoryModal(false);
+                  } catch (error) {
+                    setCreateError(
+                      error instanceof Error ? error.message : 'Unable to register supplier.'
+                    );
+                  } finally {
+                    setSavingCreate(false);
+                  }
                 }}
                 className="rounded-lg border border-slate-800 bg-slate-950 p-4 space-y-3"
               >
-                <div className="font-semibold text-slate-200">+ Register New Supplier</div>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
-                  <input
-                    type="text"
-                    placeholder="Code"
-                    value={newSupCode}
-                    onChange={(e) => setNewSupCode(e.target.value)}
-                    className="rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-mono text-white"
-                  />
-                  <input
-                    type="text"
-                    required
-                    placeholder="Supplier Name"
-                    value={newSupName}
-                    onChange={(e) => setNewSupName(e.target.value)}
-                    className="col-span-2 rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white"
-                  />
-                  <input
-                    type="text"
-                    placeholder="TIN No"
-                    value={newSupTin}
-                    onChange={(e) => setNewSupTin(e.target.value)}
-                    className="rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-mono text-white"
-                  />
-                  <select
-                    value={newSupTerms}
-                    onChange={(e) => setNewSupTerms(e.target.value as SupplierTerms)}
-                    className="rounded border border-slate-700 bg-slate-900 px-2 py-1.5 text-white"
-                  >
-                    <option value="CONS">CONS (Consignment)</option>
-                    <option value="COD">COD (Outright)</option>
-                  </select>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="font-semibold text-slate-200">+ Register new supplier</div>
+                  {!isAdmin && (
+                    <span className="text-[11px] text-slate-400">
+                      Locked to {currentBranch.name} · Admin can expand branch coverage later
+                    </span>
+                  )}
+                </div>
+
+                {createError && (
+                  <div className="rounded border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-[11px] text-rose-300">
+                    {createError}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                  <label className="sm:col-span-2 block space-y-1">
+                    <span className="text-[11px] font-medium text-slate-300">Company Name *</span>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. El Rimms Food Products Inc."
+                      value={newSupName}
+                      onChange={(e) => setNewSupName(e.target.value)}
+                      className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white"
+                    />
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="text-[11px] font-medium text-slate-300">Supplier Code</span>
+                    <input
+                      type="text"
+                      placeholder="Auto if blank"
+                      value={newSupCode}
+                      onChange={(e) => setNewSupCode(e.target.value)}
+                      className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-mono text-white"
+                    />
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="text-[11px] font-medium text-slate-300">TIN Number</span>
+                    <input
+                      type="text"
+                      placeholder="e.g. 123-456-789-000"
+                      value={newSupTin}
+                      onChange={(e) => setNewSupTin(e.target.value)}
+                      className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-mono text-white"
+                    />
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="text-[11px] font-medium text-slate-300">Contact Person</span>
+                    <input
+                      type="text"
+                      placeholder="Full name"
+                      value={newSupContact}
+                      onChange={(e) => setNewSupContact(e.target.value)}
+                      className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white"
+                    />
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="text-[11px] font-medium text-slate-300">Contact Number</span>
+                    <input
+                      type="tel"
+                      placeholder="e.g. 0917-123-4567"
+                      value={newSupPhone}
+                      onChange={(e) => setNewSupPhone(e.target.value)}
+                      className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-mono text-white"
+                    />
+                  </label>
+                  <label className="sm:col-span-3 block space-y-1">
+                    <span className="text-[11px] font-medium text-slate-300">Address</span>
+                    <input
+                      type="text"
+                      placeholder="Complete company / business address"
+                      value={newSupAddress}
+                      onChange={(e) => setNewSupAddress(e.target.value)}
+                      className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white"
+                    />
+                  </label>
+                </div>
+
+                <SupplierCoverageTermsFields
+                  value={newSupConfig}
+                  onChange={setNewSupConfig}
+                  branches={branches}
+                  canManageCoverage={isAdmin}
+                  lockedBranchName={currentBranch.name}
+                  syncTimingOnArrangementChange={true}
+                />
+
+                <div className="flex items-center justify-end gap-3 pt-1">
                   <button
                     type="submit"
-                    className="inline-flex items-center justify-center gap-1 rounded bg-amber-600 px-3 py-1.5 font-semibold text-white hover:bg-amber-500"
+                    disabled={savingCreate}
+                    className="inline-flex items-center justify-center gap-1.5 rounded bg-orange-600 px-4 py-1.5 font-semibold text-white hover:bg-orange-700 disabled:opacity-60 cursor-pointer"
                   >
                     <Plus className="h-3.5 w-3.5" />
-                    <span>Save</span>
+                    <span>{savingCreate ? 'Saving...' : 'Save supplier'}</span>
                   </button>
                 </div>
               </form>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* 6. MODAL: ADMIN EDIT COVERAGE & PAYMENT TERMS */}
+      {editingSupplier && isAdmin && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-2xl rounded-lg border border-slate-800 bg-slate-900 shadow-2xl overflow-hidden text-xs">
+            <div className="flex items-center justify-between border-b border-slate-800 bg-slate-950 px-5 py-3.5">
+              <div>
+                <h3 className="text-sm font-semibold text-white">
+                  Edit coverage &amp; payment terms · {editingSupplier.name}
+                </h3>
+                <p className="mt-0.5 text-[11px] text-slate-400">
+                  Code {editingSupplier.code} · Removing a branch keeps past deliveries, stock, and
+                  sales readable while blocking new deliveries and pullouts for that branch.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingSupplier(null)}
+                className="text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const checked = validateSupplierCoverageTerms(editConfig, true);
+                if (checked.error) {
+                  setEditError(checked.error);
+                  return;
+                }
+                setEditError('');
+                setSavingEdit(true);
+                try {
+                  await onUpdateSupplier(editingSupplier.id, {
+                    ...checked.payload,
+                    name: editSupName.trim() || editingSupplier.name,
+                    tinNo: editSupTin.trim(),
+                    address: editSupAddress.trim(),
+                    contactPerson: editSupContact.trim(),
+                    phone: editSupPhone.trim()
+                  });
+                  setEditingSupplier(null);
+                } catch (error) {
+                  setEditError(
+                    error instanceof Error
+                      ? error.message
+                      : 'Unable to update supplier coverage and terms.'
+                  );
+                } finally {
+                  setSavingEdit(false);
+                }
+              }}
+              className="p-5 space-y-4 max-h-[80vh] overflow-y-auto"
+            >
+              {editError && (
+                <div className="rounded border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-[11px] text-rose-300">
+                  {editError}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 rounded-lg border border-slate-800 bg-slate-950 p-3">
+                <label className="sm:col-span-2 block space-y-1">
+                  <span className="text-[11px] font-medium text-slate-300">Company Name *</span>
+                  <input
+                    type="text"
+                    required
+                    value={editSupName}
+                    onChange={(e) => setEditSupName(e.target.value)}
+                    className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white"
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-[11px] font-medium text-slate-300">TIN Number</span>
+                  <input
+                    type="text"
+                    placeholder="e.g. 123-456-789-000"
+                    value={editSupTin}
+                    onChange={(e) => setEditSupTin(e.target.value)}
+                    className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-mono text-white"
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-[11px] font-medium text-slate-300">Contact Number</span>
+                  <input
+                    type="tel"
+                    placeholder="e.g. 0917-123-4567"
+                    value={editSupPhone}
+                    onChange={(e) => setEditSupPhone(e.target.value)}
+                    className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-mono text-white"
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-[11px] font-medium text-slate-300">Contact Person</span>
+                  <input
+                    type="text"
+                    value={editSupContact}
+                    onChange={(e) => setEditSupContact(e.target.value)}
+                    className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white"
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-[11px] font-medium text-slate-300">Address</span>
+                  <input
+                    type="text"
+                    value={editSupAddress}
+                    onChange={(e) => setEditSupAddress(e.target.value)}
+                    className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white"
+                  />
+                </label>
+              </div>
+
+              <SupplierCoverageTermsFields
+                value={editConfig}
+                onChange={setEditConfig}
+                branches={branches}
+                canManageCoverage={true}
+                lockedBranchName={currentBranch.name}
+              />
+
+              <div className="flex items-center justify-end gap-2 border-t border-slate-800 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setEditingSupplier(null)}
+                  className="rounded border border-slate-700 bg-slate-800 px-3.5 py-1.5 font-medium text-slate-200 hover:bg-slate-700 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingEdit}
+                  className="rounded bg-orange-600 px-4 py-1.5 font-semibold text-white hover:bg-orange-700 disabled:opacity-60 cursor-pointer"
+                >
+                  {savingEdit ? 'Saving...' : 'Save coverage & terms'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

@@ -1,18 +1,26 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { DM_Sans, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
+import { OperationsProvider } from "./components/OperationsContext";
 
-const inter = Inter({
-  variable: "--font-inter",
+const dmSans = DM_Sans({
+  variable: "--font-dm-sans",
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+});
+
+const ibmPlexMono = IBM_Plex_Mono({
+  variable: "--font-ibm-plex-mono",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "PASARABU — Store Management & POS System",
+  title: "PASARABU — Retail & Wholesale POS",
   description:
-    "Pasarabu House of Pasalubong — Store Management, Consignment Stock Card, and Front-Counter POS",
+    "Pasarabu — Retail & Wholesale POS, Inventory, and Supplier Management",
 };
 
 export default function RootLayout({
@@ -23,10 +31,14 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} h-full antialiased`}
+      suppressHydrationWarning
+      className={`${dmSans.variable} ${ibmPlexMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col font-sans bg-slate-50 text-slate-900 selection:bg-amber-500/25 selection:text-amber-900">
-        {children}
+      <body
+        suppressHydrationWarning
+        className="min-h-full flex flex-col font-sans bg-background text-foreground selection:bg-orange-600/15 selection:text-orange-950"
+      >
+        <OperationsProvider>{children}</OperationsProvider>
       </body>
     </html>
   );
