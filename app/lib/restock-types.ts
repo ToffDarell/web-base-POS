@@ -160,6 +160,8 @@ export interface SupplierPaymentRecord {
   method: SupplierPaymentMethod;
   referenceNo: string | null;
   notes: string;
+  proofImageUrl?: string | null;
+  proofFileName?: string | null;
   paidAt: string;
   recordedBy: string;
 }

@@ -126,6 +126,7 @@ type ShiftWithRelations = Prisma.ShiftGetPayload<{
         vatAmount: true;
         totalAmount: true;
         paymentMethod: true;
+        items: { select: { qty: true } };
       };
       orderBy: { createdAt: 'asc' };
     };
@@ -138,6 +139,10 @@ function computeShiftSummary(shift: ShiftWithRelations): ShiftSummaryRecord {
   let netSales = 0;
   let discountTotal = 0;
   let regDiscAmount = 0;
+  let scDiscAmount = 0;
+  let pwdDiscAmount = 0;
+  let scLessVatAmount = 0;
+  let totalItems = 0;
   let vatableSales = 0;
   let vatExemptSales = 0;
   let vatAmount = 0;
@@ -175,6 +180,17 @@ function computeShiftSummary(shift: ShiftWithRelations): ShiftSummaryRecord {
     discountTotal = roundMoney(discountTotal + disc);
     if (o.discountType === 'REGULAR' || o.discountType === 'LINE_ITEM') {
       regDiscAmount = roundMoney(regDiscAmount + disc);
+    } else if (o.discountType === 'SENIOR') {
+      scDiscAmount = roundMoney(scDiscAmount + disc);
+      const exempt = toNum(o.vatExemptSales);
+      scLessVatAmount = roundMoney(scLessVatAmount + Math.max(0, sub - exempt - disc));
+    } else if (o.discountType === 'PWD') {
+      pwdDiscAmount = roundMoney(pwdDiscAmount + disc);
+      const exempt = toNum(o.vatExemptSales);
+      scLessVatAmount = roundMoney(scLessVatAmount + Math.max(0, sub - exempt - disc));
+    }
+    for (const li of o.items) {
+      totalItems = roundMoney(totalItems + toNum(li.qty));
     }
     vatableSales = roundMoney(vatableSales + toNum(o.vatableSales));
     vatExemptSales = roundMoney(vatExemptSales + toNum(o.vatExemptSales));
@@ -234,6 +250,9 @@ function computeShiftSummary(shift: ShiftWithRelations): ShiftSummaryRecord {
     chargeAmount,
     discountTotal,
     regDiscAmount,
+    scDiscAmount,
+    pwdDiscAmount,
+    scLessVatAmount,
     vatableSales,
     vatExemptSales,
     vatAmount,
@@ -242,6 +261,7 @@ function computeShiftSummary(shift: ShiftWithRelations): ShiftSummaryRecord {
     returnCount: effectiveReturnCount,
     returnTotal: effectiveReturnTotal,
     refundTotal: effectiveReturnTotal,
+    totalItems,
     transactionCount,
     expectedCash,
     actualCashCount,
@@ -282,7 +302,8 @@ const SHIFT_INCLUDE = {
       vatExemptSales: true,
       vatAmount: true,
       totalAmount: true,
-      paymentMethod: true
+      paymentMethod: true,
+      items: { select: { qty: true } }
     },
     orderBy: { createdAt: 'asc' as const }
   }
@@ -802,7 +823,7 @@ function mapZReading(
 export async function loadZReadings(branchId: string): Promise<ZReadingsPayload> {
   const db = database();
   const todayBusinessDate = manilaDateOnly();
-  const [rows, openShiftCount] = await Promise.all([
+  const [rows, openShiftCount, branchOrders] = await Promise.all([
     db.zReading.findMany({
       where: { branchId },
       include: {
@@ -812,10 +833,64 @@ export async function loadZReadings(branchId: string): Promise<ZReadingsPayload>
       orderBy: { zReadingNo: 'desc' },
       take: 60
     }),
-    db.shift.count({ where: { branchId, status: 'OPEN' } })
+    db.shift.count({ where: { branchId, status: 'OPEN' } }),
+    db.order.findMany({
+      where: { branchId, status: 'COMPLETED' },
+      select: {
+        createdAt: true,
+        subtotal: true,
+        discountType: true,
+        discountAmount: true,
+        vatExemptSales: true,
+        items: { select: { qty: true } }
+      }
+    })
   ]);
 
-  const zReadings = rows.map(mapZReading);
+  const byDate = new Map<
+    string,
+    { totalItems: number; regDiscAmount: number; scDiscAmount: number; pwdDiscAmount: number; scLessVatAmount: number }
+  >();
+  for (const o of branchOrders) {
+    const day = manilaDateOnly(o.createdAt);
+    const cur = byDate.get(day) ?? {
+      totalItems: 0,
+      regDiscAmount: 0,
+      scDiscAmount: 0,
+      pwdDiscAmount: 0,
+      scLessVatAmount: 0
+    };
+    const sub = toNum(o.subtotal);
+    const disc = toNum(o.discountAmount);
+    const exempt = toNum(o.vatExemptSales);
+    if (o.discountType === 'REGULAR' || o.discountType === 'LINE_ITEM') {
+      cur.regDiscAmount = roundMoney(cur.regDiscAmount + disc);
+    } else if (o.discountType === 'SENIOR') {
+      cur.scDiscAmount = roundMoney(cur.scDiscAmount + disc);
+      cur.scLessVatAmount = roundMoney(cur.scLessVatAmount + Math.max(0, sub - exempt - disc));
+    } else if (o.discountType === 'PWD') {
+      cur.pwdDiscAmount = roundMoney(cur.pwdDiscAmount + disc);
+      cur.scLessVatAmount = roundMoney(cur.scLessVatAmount + Math.max(0, sub - exempt - disc));
+    }
+    for (const li of o.items) {
+      cur.totalItems = roundMoney(cur.totalItems + toNum(li.qty));
+    }
+    byDate.set(day, cur);
+  }
+
+  const zReadings = rows.map((r) => {
+    const mapped = mapZReading(r);
+    const extra = byDate.get(mapped.businessDate);
+    return {
+      ...mapped,
+      totalItems: extra?.totalItems ?? 0,
+      regDiscAmount: extra?.regDiscAmount ?? 0,
+      scDiscAmount: extra?.scDiscAmount ?? 0,
+      pwdDiscAmount: extra?.pwdDiscAmount ?? 0,
+      scLessVatAmount: extra?.scLessVatAmount ?? 0,
+      refundTotal: mapped.returnTotal
+    };
+  });
   const latest = zReadings[0];
 
   return {

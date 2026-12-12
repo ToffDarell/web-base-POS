@@ -107,6 +107,10 @@ export default function PasarabuAdminHubPage() {
     cancelDeliveryPlan,
     reviewSupplierCatalogItem,
     recordSupplierPayment,
+    updateSupplierPayment,
+    deleteSupplierPayment,
+    deleteSupplier,
+    restoreSupplier,
     markNotificationRead,
     markAllNotificationsRead,
     invoices,
@@ -463,6 +467,14 @@ export default function PasarabuAdminHubPage() {
                   products={products}
                   onAddSupplier={handleAddSupplier}
                   onUpdateSupplier={handleUpdateSupplier}
+                  onDeleteSupplier={async (supplierId, supplierName) => {
+                    await deleteSupplier(supplierId);
+                    showToast(`Archived supplier "${supplierName}" (can be restored in Directory).`);
+                  }}
+                  onRestoreSupplier={async (supplierId, supplierName) => {
+                    await restoreSupplier(supplierId);
+                    showToast(`Restored supplier "${supplierName}" to active directory.`);
+                  }}
                   onOpenRequestStock={(supplierId) => setRequestStockContext({ supplierId })}
                   payables={payables}
                   catalogItems={catalogItems}
@@ -470,6 +482,14 @@ export default function PasarabuAdminHubPage() {
                   onRecordPayablePayment={async (payableId, payload) => {
                     await recordSupplierPayment(payableId, payload);
                     showToast('Recorded supplier payment and notified vendor.');
+                  }}
+                  onUpdatePayablePayment={async (paymentId, payload) => {
+                    await updateSupplierPayment(paymentId, payload);
+                    showToast('Updated supplier payment record.');
+                  }}
+                  onDeletePayablePayment={async (paymentId) => {
+                    await deleteSupplierPayment(paymentId);
+                    showToast('Cancelled payment and restored bill balance.');
                   }}
                   onReviewCatalogItem={async (catalogId, payload) => {
                     await reviewSupplierCatalogItem(catalogId, payload);

@@ -11,6 +11,8 @@ import {
   Settings2,
   PackagePlus,
   MoreHorizontal,
+  RotateCcw,
+  Trash2,
   X
 } from 'lucide-react';
 import {
@@ -56,6 +58,8 @@ interface SuppliersConsignmentTabProps {
     supplier: Partial<SupplierRecord> & { name: string; terms: 'COD' | 'CONS' }
   ) => Promise<SupplierRecord>;
   onUpdateSupplier: (supplierId: string, patch: SupplierPatchPayload) => Promise<SupplierRecord>;
+  onDeleteSupplier?: (supplierId: string, supplierName: string) => Promise<void>;
+  onRestoreSupplier?: (supplierId: string, supplierName: string) => Promise<void>;
   onOpenRequestStock?: (supplierId?: string) => void;
   payables?: SupplierPayableRecord[];
   catalogItems?: SupplierCatalogItemRecord[];
@@ -66,8 +70,22 @@ interface SuppliersConsignmentTabProps {
       method: SupplierPaymentMethod;
       referenceNo?: string;
       notes?: string;
+      proofImageUrl?: string | null;
+      proofFileName?: string | null;
     }
   ) => Promise<void>;
+  onUpdatePayablePayment?: (
+    paymentId: string,
+    payload: {
+      amount?: number;
+      method?: SupplierPaymentMethod;
+      referenceNo?: string;
+      notes?: string;
+      proofImageUrl?: string | null;
+      proofFileName?: string | null;
+    }
+  ) => Promise<void>;
+  onDeletePayablePayment?: (paymentId: string) => Promise<void>;
   onReviewCatalogItem?: (
     catalogId: string,
     payload: {
@@ -94,10 +112,14 @@ export function SuppliersConsignmentTab({
   products,
   onAddSupplier,
   onUpdateSupplier,
+  onDeleteSupplier,
+  onRestoreSupplier,
   onOpenRequestStock,
   payables = [],
   catalogItems = [],
   onRecordPayablePayment,
+  onUpdatePayablePayment,
+  onDeletePayablePayment,
   onReviewCatalogItem,
   focusCatalogKey = 0,
   branchName,
@@ -175,6 +197,59 @@ export function SuppliersConsignmentTab({
   });
   const [editError, setEditError] = useState<string>('');
   const [savingEdit, setSavingEdit] = useState<boolean>(false);
+
+  // Admin Delete Supplier Confirmation Modal State
+  const [deletingSupplier, setDeletingSupplier] = useState<SupplierRecord | null>(null);
+  const [deleteSupError, setDeleteSupError] = useState<string>('');
+  const [deletingSupBusy, setDeletingSupBusy] = useState<boolean>(false);
+
+  // Archived Suppliers State (loaded when Directory modal opens)
+  const [directoryTab, setDirectoryTab] = useState<'ACTIVE' | 'ARCHIVED'>('ACTIVE');
+  const [archivedSuppliers, setArchivedSuppliers] = useState<
+    {
+      id: string;
+      code: string;
+      name: string;
+      terms: 'COD' | 'CONS';
+      contactPerson: string;
+      phone: string;
+      archivedAt: string;
+    }[]
+  >([]);
+  const [loadingArchived, setLoadingArchived] = useState(false);
+  const [restoringId, setRestoringId] = useState<string | null>(null);
+
+  const loadArchivedList = React.useCallback(async () => {
+    if (!isAdmin) return;
+    setLoadingArchived(true);
+    try {
+      const res = await fetch('/api/operations/suppliers/archived');
+      if (res.ok) {
+        const data = (await res.json()) as {
+          suppliers?: {
+            id: string;
+            code: string;
+            name: string;
+            terms: 'COD' | 'CONS';
+            contactPerson: string;
+            phone: string;
+            archivedAt: string;
+          }[];
+        };
+        setArchivedSuppliers(data.suppliers || []);
+      }
+    } catch {
+      // Ignore silent fetch errors
+    } finally {
+      setLoadingArchived(false);
+    }
+  }, [isAdmin]);
+
+  useEffect(() => {
+    if (showDirectoryModal && isAdmin) {
+      void loadArchivedList();
+    }
+  }, [showDirectoryModal, isAdmin, loadArchivedList]);
 
   const openEditCoverage = (sup: SupplierRecord) => {
     setEditingSupplier(sup);
@@ -502,18 +577,35 @@ export function SuppliersConsignmentTab({
                   className="absolute right-0 top-full z-40 mt-1.5 w-56 rounded-xl border border-border bg-card p-1.5 shadow-lg space-y-0.5 text-xs text-foreground"
                 >
                   {isAdmin && activeSupplier && selectedSupplierCode !== 'ALL' && (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setShowMoreMenu(false);
-                        openEditCoverage(activeSupplier);
-                      }}
-                      className="flex h-9 w-full items-center gap-2 rounded-lg px-2.5 text-left font-medium text-foreground hover:bg-accent cursor-pointer"
-                    >
-                      <Settings2 className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                      <span>Edit terms &amp; branches</span>
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setShowMoreMenu(false);
+                          openEditCoverage(activeSupplier);
+                        }}
+                        className="flex h-9 w-full items-center gap-2 rounded-lg px-2.5 text-left font-medium text-foreground hover:bg-accent cursor-pointer"
+                      >
+                        <Settings2 className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                        <span>Edit terms &amp; branches</span>
+                      </button>
+                      {onDeleteSupplier && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setShowMoreMenu(false);
+                            setDeleteSupError('');
+                            setDeletingSupplier(activeSupplier);
+                          }}
+                          className="flex h-9 w-full items-center gap-2 rounded-lg px-2.5 text-left font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Delete supplier</span>
+                        </button>
+                      )}
+                    </>
                   )}
                   <button
                     type="button"
@@ -547,13 +639,26 @@ export function SuppliersConsignmentTab({
 
       {/* 2. ACTIVE VIEW: PAYABLES / PAYMENT HISTORY / CATALOG OFFERS / STOCK CARD */}
       {viewMode === 'payables' && onRecordPayablePayment ? (
-        <SupplierPayablesPanel payables={payables} onRecordPayment={onRecordPayablePayment} />
+        <SupplierPayablesPanel
+          payables={payables}
+          isAdmin={isAdmin}
+          branchName={branchName}
+          onRecordPayment={onRecordPayablePayment}
+          onUpdatePayment={onUpdatePayablePayment}
+          onDeletePayment={onDeletePayablePayment}
+        />
       ) : viewMode === 'aged' ? (
         <div className="flex-1 overflow-auto p-4 sm:p-5 bg-slate-950">
           <AgedSupplierAnalysisReport payables={payables} branch={currentBranch} />
         </div>
       ) : viewMode === 'payments' ? (
-        <SupplierPaymentHistoryPanel payables={payables} />
+        <SupplierPaymentHistoryPanel
+          payables={payables}
+          isAdmin={isAdmin}
+          branchName={branchName}
+          onUpdatePayment={onUpdatePayablePayment}
+          onDeletePayment={onDeletePayablePayment}
+        />
       ) : viewMode === 'catalog' && onReviewCatalogItem ? (
         <SupplierCatalogReviewPanel
           catalogItems={catalogItems}
@@ -898,23 +1003,133 @@ export function SuppliersConsignmentTab({
       {showDirectoryModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
           <div className="w-full max-w-4xl overflow-hidden rounded-lg border border-slate-800 bg-slate-900 shadow-2xl text-xs">
-            <div className="flex items-center justify-between border-b border-slate-800 bg-slate-950 px-5 py-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-slate-950 px-5 py-3.5">
               <div>
                 <h3 className="text-sm font-semibold text-white">Supplier Directory</h3>
                 <p className="text-slate-400">
                   Manage purchase arrangements, payment timing, and branch delivery coverage
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setShowDirectoryModal(false)}
-                className="text-slate-400 hover:text-white"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              <div className="flex items-center gap-2">
+                {isAdmin && (
+                  <div className="inline-flex rounded-lg border border-slate-800 bg-slate-900 p-0.5 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => setDirectoryTab('ACTIVE')}
+                      className={`rounded-md px-2.5 py-1 font-semibold transition-colors cursor-pointer ${
+                        directoryTab === 'ACTIVE'
+                          ? 'bg-orange-600 text-white'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      Active ({suppliers.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDirectoryTab('ARCHIVED')}
+                      className={`rounded-md px-2.5 py-1 font-semibold transition-colors cursor-pointer ${
+                        directoryTab === 'ARCHIVED'
+                          ? 'bg-orange-600 text-white'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      Archived ({archivedSuppliers.length})
+                    </button>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowDirectoryModal(false)}
+                  className="text-slate-400 hover:text-white cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             </div>
 
             <div className="p-5 space-y-5 max-h-[80vh] overflow-y-auto">
+              {directoryTab === 'ARCHIVED' && isAdmin ? (
+                <div className="space-y-3">
+                  <div className="rounded-lg border border-slate-800 bg-slate-950/60 px-3.5 py-2.5 text-[11px] text-slate-400">
+                    Archived suppliers are hidden from active dropdowns and new requests, while all historical deliveries, receipts, and payment history remain intact. Click <strong className="text-slate-200">Restore</strong> to reactivate a supplier anytime.
+                  </div>
+                  <div className="overflow-x-auto rounded-lg border border-slate-800">
+                    <table className="w-full border-collapse text-left">
+                      <thead className="border-b border-slate-800 bg-slate-950 text-[11px] font-medium text-slate-400">
+                        <tr>
+                          <th className="py-2 px-3">Code</th>
+                          <th className="py-2 px-3">Supplier Name</th>
+                          <th className="py-2 px-3">Arrangement</th>
+                          <th className="py-2 px-3">Contact</th>
+                          <th className="py-2 px-3">Archived</th>
+                          <th className="py-2 px-3 text-right">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-800/70">
+                        {loadingArchived ? (
+                          <tr>
+                            <td colSpan={6} className="py-6 text-center text-slate-400">
+                              Loading archived suppliers…
+                            </td>
+                          </tr>
+                        ) : archivedSuppliers.length === 0 ? (
+                          <tr>
+                            <td colSpan={6} className="py-8 text-center text-slate-400">
+                              No archived suppliers yet.
+                            </td>
+                          </tr>
+                        ) : (
+                          archivedSuppliers.map((sup) => (
+                            <tr key={sup.id} className="hover:bg-slate-800/40">
+                              <td className="py-2.5 px-3 font-mono text-slate-400 whitespace-nowrap">
+                                {sup.code}
+                              </td>
+                              <td className="py-2.5 px-3 font-semibold text-white">{sup.name}</td>
+                              <td className="py-2.5 px-3 whitespace-nowrap">
+                                <span className="rounded bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-slate-300">
+                                  {arrangementLabel(sup.terms)}
+                                </span>
+                              </td>
+                              <td className="py-2.5 px-3 text-slate-300">
+                                {sup.contactPerson !== '—' ? sup.contactPerson : sup.phone}
+                              </td>
+                              <td className="py-2.5 px-3 font-mono text-slate-400 whitespace-nowrap">
+                                {new Date(sup.archivedAt).toLocaleDateString('en-PH', {
+                                  month: 'short',
+                                  day: 'numeric',
+                                  year: 'numeric'
+                                })}
+                              </td>
+                              <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                                {onRestoreSupplier && (
+                                  <button
+                                    type="button"
+                                    disabled={restoringId === sup.id}
+                                    onClick={async () => {
+                                      setRestoringId(sup.id);
+                                      try {
+                                        await onRestoreSupplier(sup.id, sup.name);
+                                        await loadArchivedList();
+                                      } finally {
+                                        setRestoringId(null);
+                                      }
+                                    }}
+                                    className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-400 hover:bg-emerald-500/20 disabled:opacity-50 active:scale-[0.97] cursor-pointer"
+                                  >
+                                    <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                                    <span>{restoringId === sup.id ? 'Restoring…' : 'Restore'}</span>
+                                  </button>
+                                )}
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ) : (
+                <>
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-left">
                   <thead className="border-b border-slate-800 text-[11px] uppercase text-slate-400">
@@ -956,17 +1171,34 @@ export function SuppliersConsignmentTab({
                         </td>
                         {isAdmin && (
                           <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setShowDirectoryModal(false);
-                                openEditCoverage(sup);
-                              }}
-                              className="rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:bg-slate-700 cursor-pointer"
-                            >
-                              Edit coverage &amp; terms
-                            </button>
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setShowDirectoryModal(false);
+                                  openEditCoverage(sup);
+                                }}
+                                className="rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:bg-slate-700 active:scale-[0.97] transition-[background-color,transform] duration-150 cursor-pointer"
+                              >
+                                Edit
+                              </button>
+                              {onDeleteSupplier && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setDeleteSupError('');
+                                    setDeletingSupplier(sup);
+                                  }}
+                                  title={`Delete ${sup.name}`}
+                                  className="inline-flex items-center gap-1 rounded-md border border-rose-500/35 bg-rose-500/10 px-2 py-1 text-[11px] font-medium text-rose-500 dark:text-rose-300 hover:bg-rose-500/20 active:scale-[0.97] transition-[background-color,transform] duration-150 cursor-pointer"
+                                >
+                                  <Trash2 className="h-3 w-3" aria-hidden="true" />
+                                  <span>Delete</span>
+                                </button>
+                              )}
+                            </div>
                           </td>
                         )}
                       </tr>
@@ -1125,6 +1357,8 @@ export function SuppliersConsignmentTab({
                   </button>
                 </div>
               </form>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -1267,6 +1501,88 @@ export function SuppliersConsignmentTab({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {/* 7. MODAL: DELETE SUPPLIER CONFIRMATION (ADMIN ONLY) */}
+      {deletingSupplier && isAdmin && onDeleteSupplier && (
+        <div
+          className="fixed inset-0 z-60 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+          onClick={() => {
+            if (!deletingSupBusy) setDeletingSupplier(null);
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-xl border border-slate-700 bg-slate-900 p-5 text-xs text-slate-100 shadow-2xl space-y-4"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-bold text-white">Delete supplier?</h3>
+                <p className="mt-1 text-slate-400">
+                  Archive <strong className="text-white">{deletingSupplier.name}</strong> ({deletingSupplier.code}) from the active supplier directory.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={deletingSupBusy}
+                onClick={() => setDeletingSupplier(null)}
+                className="text-slate-400 hover:text-white cursor-pointer"
+                aria-label="Close modal"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-300">
+              Historical deliveries, receipts, and past payment records will stay intact for audit and BIR reporting. Suppliers with unpaid bills cannot be deleted until settled.
+            </div>
+
+            {deleteSupError && (
+              <div
+                role="alert"
+                className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-[11px] text-rose-300"
+              >
+                {deleteSupError}
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 border-t border-slate-800 pt-3">
+              <button
+                type="button"
+                disabled={deletingSupBusy}
+                onClick={() => setDeletingSupplier(null)}
+                className="rounded-lg border border-slate-700 bg-slate-800 px-3.5 py-2 font-medium text-slate-200 hover:bg-slate-700 active:scale-[0.97] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingSupBusy}
+                onClick={async () => {
+                  setDeleteSupError('');
+                  setDeletingSupBusy(true);
+                  try {
+                    await onDeleteSupplier(deletingSupplier.id, deletingSupplier.name);
+                    if (selectedSupplierCode === deletingSupplier.code) {
+                      setSelectedSupplierCode('ALL');
+                    }
+                    void loadArchivedList();
+                    setDeletingSupplier(null);
+                  } catch (err) {
+                    setDeleteSupError(
+                      err instanceof Error ? err.message : 'Unable to delete supplier.'
+                    );
+                  } finally {
+                    setDeletingSupBusy(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-4 py-2 font-semibold text-white hover:bg-rose-700 disabled:opacity-60 active:scale-[0.97] cursor-pointer"
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{deletingSupBusy ? 'Deleting…' : 'Delete supplier'}</span>
+              </button>
+            </div>
           </div>
         </div>
       )}

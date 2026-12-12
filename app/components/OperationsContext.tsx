@@ -594,12 +594,56 @@ function useOperationsState() {
         method: SupplierPaymentMethod;
         referenceNo?: string;
         notes?: string;
+        proofImageUrl?: string | null;
+        proofFileName?: string | null;
       }
     ) => {
       await opsFetch(`payables/${encodeURIComponent(payableId)}/payments`, 'POST', payload);
       await refreshRestockSync();
     },
     [refreshRestockSync]
+  );
+
+  const updateSupplierPayment = useCallback(
+    async (
+      paymentId: string,
+      payload: {
+        amount?: number;
+        method?: SupplierPaymentMethod;
+        referenceNo?: string;
+        notes?: string;
+        proofImageUrl?: string | null;
+        proofFileName?: string | null;
+      }
+    ) => {
+      await opsFetch(`payables/payments/${encodeURIComponent(paymentId)}`, 'PATCH', payload);
+      await refreshRestockSync();
+    },
+    [refreshRestockSync]
+  );
+
+  const deleteSupplierPayment = useCallback(
+    async (paymentId: string) => {
+      await opsFetch(`payables/payments/${encodeURIComponent(paymentId)}`, 'DELETE');
+      await refreshRestockSync();
+    },
+    [refreshRestockSync]
+  );
+
+  const deleteSupplier = useCallback(
+    async (supplierId: string) => {
+      await opsFetch(`suppliers/${encodeURIComponent(supplierId)}`, 'DELETE');
+      await Promise.all([refreshOperations(), refreshRestockSync()]);
+    },
+    [refreshOperations, refreshRestockSync]
+  );
+
+  const restoreSupplier = useCallback(
+    async (supplierId: string) => {
+      await opsFetch(`suppliers/${encodeURIComponent(supplierId)}/restore`, 'POST');
+      await Promise.all([refreshOperations(), refreshRestockSync()]);
+    },
+    [refreshOperations, refreshRestockSync]
   );
 
   const createDeliveryPlan = useCallback(
@@ -826,6 +870,10 @@ function useOperationsState() {
     upsertSupplierCatalogItem,
     reviewSupplierCatalogItem,
     recordSupplierPayment,
+    updateSupplierPayment,
+    deleteSupplierPayment,
+    deleteSupplier,
+    restoreSupplier,
     markNotificationRead,
     markAllNotificationsRead,
     chargeAccounts,

@@ -265,6 +265,8 @@ export async function loadSupplierSupplyChainExtras(user: AuthedUser): Promise<{
         method: pay.method,
         referenceNo: pay.referenceNo,
         notes: pay.notes || '',
+        proofImageUrl: pay.proofImageUrl ?? null,
+        proofFileName: pay.proofFileName ?? null,
         paidAt: pay.paidAt.toISOString(),
         recordedBy: pay.recordedBy.fullName || pay.recordedBy.username
       }))
@@ -700,6 +702,82 @@ export async function reviewSupplierCatalogItem(
   });
 }
 
+const ALLOWED_PAYMENT_METHODS: SupplierPaymentMethod[] = [
+  'CASH',
+  'BANK_TRANSFER',
+  'GCASH',
+  'CHECK_PDC'
+];
+
+const MAX_PROOF_DATA_URL_LENGTH = 3_200_000; // ~2.4 MB base64 image or PDF
+
+function sanitizeProofAttachment(data: Record<string, unknown>): {
+  hasProofUpdate: boolean;
+  proofImageUrl: string | null;
+  proofFileName: string | null;
+} {
+  const hasProofUpdate = Object.prototype.hasOwnProperty.call(data, 'proofImageUrl');
+  if (!hasProofUpdate) {
+    return { hasProofUpdate: false, proofImageUrl: null, proofFileName: null };
+  }
+  const rawUrl = data.proofImageUrl;
+  if (rawUrl === null || rawUrl === '') {
+    return { hasProofUpdate: true, proofImageUrl: null, proofFileName: null };
+  }
+  if (typeof rawUrl !== 'string') {
+    fail('Invalid proof of payment attachment.', 400);
+  }
+  const trimmed = rawUrl.trim();
+  const isAllowedDataUrl =
+    /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(trimmed) ||
+    /^data:application\/pdf;base64,[A-Za-z0-9+/=]+$/.test(trimmed);
+  if (!isAllowedDataUrl) {
+    fail('Proof of payment must be a PNG, JPG, WebP, GIF, or PDF file.', 400);
+  }
+  if (trimmed.length > MAX_PROOF_DATA_URL_LENGTH) {
+    fail('Proof of payment file is too large. Please upload an image/PDF under 2 MB.', 400);
+  }
+  const rawName = typeof data.proofFileName === 'string' ? data.proofFileName.trim().slice(0, 160) : '';
+  return {
+    hasProofUpdate: true,
+    proofImageUrl: trimmed,
+    proofFileName: rawName || 'payment-proof'
+  };
+}
+
+async function recalculatePayableTx(
+  tx: Parameters<Parameters<ReturnType<typeof database>['$transaction']>[0]>[0],
+  payableId: string
+) {
+  const payable = await tx.supplierPayable.findUnique({
+    where: { id: payableId },
+    include: { payments: { select: { amount: true } } }
+  });
+  if (!payable) fail('Payable bill not found.', 404);
+  const dueCents = Math.round(toNum(payable.amountDue) * 100);
+  const totalPaidCents = payable.payments.reduce(
+    (sum, p) => sum + Math.round(toNum(p.amount) * 100),
+    0
+  );
+  const nextStatus: 'UNPAID' | 'PARTIAL' | 'PAID' =
+    totalPaidCents <= 0 ? 'UNPAID' : totalPaidCents >= dueCents ? 'PAID' : 'PARTIAL';
+
+  await tx.supplierPayable.update({
+    where: { id: payable.id },
+    data: {
+      amountPaid: (totalPaidCents / 100).toFixed(2),
+      status: nextStatus
+    }
+  });
+
+  return {
+    payableId: payable.id,
+    status: nextStatus,
+    amountPaid: totalPaidCents / 100,
+    balanceDue: Math.max(0, dueCents - totalPaidCents) / 100
+  };
+}
+
 export async function recordSupplierPayment(
   user: AuthedUser,
   payableId: string,
@@ -715,8 +793,9 @@ export async function recordSupplierPayment(
   }
 
   const rawMethod = String(data.method || 'CASH').toUpperCase();
-  const allowedMethods: SupplierPaymentMethod[] = ['CASH', 'BANK_TRANSFER', 'GCASH', 'CHECK_PDC'];
-  const method: SupplierPaymentMethod = allowedMethods.includes(rawMethod as SupplierPaymentMethod)
+  const method: SupplierPaymentMethod = ALLOWED_PAYMENT_METHODS.includes(
+    rawMethod as SupplierPaymentMethod
+  )
     ? (rawMethod as SupplierPaymentMethod)
     : 'CASH';
   const referenceNo =
@@ -725,6 +804,7 @@ export async function recordSupplierPayment(
       : null;
   const notes =
     typeof data.notes === 'string' && data.notes.trim() ? data.notes.trim().slice(0, 400) : null;
+  const proof = sanitizeProofAttachment(data);
 
   const db = database();
   return db.$transaction(async (tx) => {
@@ -749,9 +829,6 @@ export async function recordSupplierPayment(
       );
     }
 
-    const nextPaidCents = paidCents + payCents;
-    const nextStatus = nextPaidCents >= dueCents ? 'PAID' : 'PARTIAL';
-
     await tx.supplierPayment.create({
       data: {
         payableId: payable.id,
@@ -759,24 +836,20 @@ export async function recordSupplierPayment(
         method,
         referenceNo,
         notes,
+        proofImageUrl: proof.hasProofUpdate ? proof.proofImageUrl : null,
+        proofFileName: proof.hasProofUpdate ? proof.proofFileName : null,
         recordedById: user.id
       }
     });
 
-    await tx.supplierPayable.update({
-      where: { id: payable.id },
-      data: {
-        amountPaid: (nextPaidCents / 100).toFixed(2),
-        status: nextStatus
-      }
-    });
+    const summary = await recalculatePayableTx(tx, payable.id);
 
     await tx.notification.create({
       data: {
         kind: 'PAYABLE_PAID',
         targetRole: 'SUPPLIER',
         title:
-          nextStatus === 'PAID'
+          summary.status === 'PAID'
             ? `Bill paid · ${payable.billNumber}`
             : `Partial payment · ${payable.billNumber}`,
         message: `₱${(payCents / 100).toLocaleString('en-PH', { minimumFractionDigits: 2 })} via ${method.replace('_', ' ')}${referenceNo ? ` (Ref: ${referenceNo})` : ''} from ${payable.branch.name}.`,
@@ -786,10 +859,192 @@ export async function recordSupplierPayment(
       }
     });
 
-    return {
-      payableId: payable.id,
-      status: nextStatus,
-      amountPaid: nextPaidCents / 100
-    };
+    return summary;
   });
+}
+
+export async function updateSupplierPayment(
+  user: AuthedUser,
+  paymentId: string,
+  data: Record<string, unknown>
+) {
+  if (user.role !== 'ADMIN' && user.role !== 'MANAGER') {
+    fail('Only Store Administrators or Branch Managers can update supplier payments.', 403);
+  }
+
+  const db = database();
+  const proof = sanitizeProofAttachment(data);
+
+  return db.$transaction(async (tx) => {
+    const existing = await tx.supplierPayment.findUnique({
+      where: { id: paymentId },
+      include: {
+        payable: {
+          include: { payments: { select: { id: true, amount: true } } }
+        }
+      }
+    });
+    if (!existing) fail('Payment record not found.', 404);
+    if (user.role === 'MANAGER' && existing.payable.branchId !== user.branchId) {
+      fail('You can only update payments for your assigned branch.', 403);
+    }
+
+    const updateData: Record<string, unknown> = {};
+
+    if (data.amount !== undefined) {
+      if (user.role !== 'ADMIN') {
+        fail('Only Store Administrators can edit a recorded payment amount.', 403);
+      }
+      const nextAmount = Math.round(Number(data.amount) * 100) / 100;
+      if (!Number.isFinite(nextAmount) || nextAmount <= 0) {
+        fail('Enter a payment amount greater than zero.', 400);
+      }
+      const dueCents = Math.round(toNum(existing.payable.amountDue) * 100);
+      const otherPaidCents = existing.payable.payments
+        .filter((p) => p.id !== existing.id)
+        .reduce((sum, p) => sum + Math.round(toNum(p.amount) * 100), 0);
+      const nextPayCents = Math.round(nextAmount * 100);
+      const maxAllowedCents = Math.max(0, dueCents - otherPaidCents);
+      if (nextPayCents > maxAllowedCents) {
+        fail(
+          `Edited amount exceeds bill balance. Maximum allowed for this payment is ₱${(maxAllowedCents / 100).toFixed(2)}.`,
+          400
+        );
+      }
+      updateData.amount = (nextPayCents / 100).toFixed(2);
+    }
+
+    if (data.method !== undefined) {
+      const rawMethod = String(data.method || '').toUpperCase();
+      if (ALLOWED_PAYMENT_METHODS.includes(rawMethod as SupplierPaymentMethod)) {
+        updateData.method = rawMethod;
+      }
+    }
+
+    if (data.referenceNo !== undefined) {
+      updateData.referenceNo =
+        typeof data.referenceNo === 'string' && data.referenceNo.trim()
+          ? data.referenceNo.trim().slice(0, 80)
+          : null;
+    }
+
+    if (data.notes !== undefined) {
+      updateData.notes =
+        typeof data.notes === 'string' && data.notes.trim()
+          ? data.notes.trim().slice(0, 400)
+          : null;
+    }
+
+    if (proof.hasProofUpdate) {
+      updateData.proofImageUrl = proof.proofImageUrl;
+      updateData.proofFileName = proof.proofFileName;
+    }
+
+    await tx.supplierPayment.update({
+      where: { id: existing.id },
+      data: updateData
+    });
+
+    return recalculatePayableTx(tx, existing.payableId);
+  });
+}
+
+export async function deleteSupplierPayment(user: AuthedUser, paymentId: string) {
+  if (user.role !== 'ADMIN') {
+    fail('Only Store Administrators can cancel or delete a supplier payment.', 403);
+  }
+
+  const db = database();
+  return db.$transaction(async (tx) => {
+    const existing = await tx.supplierPayment.findUnique({
+      where: { id: paymentId }
+    });
+    if (!existing) fail('Payment record not found.', 404);
+
+    await tx.supplierPayment.delete({ where: { id: existing.id } });
+    return recalculatePayableTx(tx, existing.payableId);
+  });
+}
+
+export async function deleteSupplier(user: AuthedUser, supplierId: string) {
+  if (user.role !== 'ADMIN') {
+    fail('Only Store Administrators can delete a supplier.', 403);
+  }
+
+  const db = database();
+  return db.$transaction(async (tx) => {
+    const supplier = await tx.supplier.findUnique({
+      where: { id: supplierId },
+      select: { id: true, name: true, code: true, isActive: true }
+    });
+    if (!supplier || !supplier.isActive) fail('Supplier not found.', 404);
+
+    const openBillsCount = await tx.supplierPayable.count({
+      where: { supplierId: supplier.id, status: { in: ['UNPAID', 'PARTIAL'] } }
+    });
+    if (openBillsCount > 0) {
+      fail(
+        `Cannot delete ${supplier.name}: there ${openBillsCount === 1 ? 'is 1 unpaid bill' : `are ${openBillsCount} unpaid bills`} remaining. Settle or clear open bills first.`,
+        409
+      );
+    }
+
+    await tx.supplier.update({
+      where: { id: supplier.id },
+      data: { isActive: false }
+    });
+
+    return { deletedId: supplier.id, name: supplier.name };
+  });
+}
+
+export async function listArchivedSuppliers(user: AuthedUser) {
+  if (user.role !== 'ADMIN') {
+    fail('Only Store Administrators can view archived suppliers.', 403);
+  }
+  const db = database();
+  const rows = await db.supplier.findMany({
+    where: { isActive: false },
+    select: {
+      id: true,
+      code: true,
+      name: true,
+      terms: true,
+      contactPerson: true,
+      phone: true,
+      updatedAt: true
+    },
+    orderBy: { updatedAt: 'desc' }
+  });
+  return {
+    suppliers: rows.map((s) => ({
+      id: s.id,
+      code: s.code,
+      name: s.name,
+      terms: s.terms,
+      contactPerson: s.contactPerson || '—',
+      phone: s.phone || '—',
+      archivedAt: s.updatedAt.toISOString()
+    }))
+  };
+}
+
+export async function restoreSupplier(user: AuthedUser, supplierId: string) {
+  if (user.role !== 'ADMIN') {
+    fail('Only Store Administrators can restore an archived supplier.', 403);
+  }
+  const db = database();
+  const supplier = await db.supplier.findUnique({
+    where: { id: supplierId },
+    select: { id: true, name: true, isActive: true }
+  });
+  if (!supplier) fail('Supplier not found.', 404);
+  if (supplier.isActive) return { restoredId: supplier.id, name: supplier.name };
+
+  await db.supplier.update({
+    where: { id: supplier.id },
+    data: { isActive: true }
+  });
+
+  return { restoredId: supplier.id, name: supplier.name };
 }

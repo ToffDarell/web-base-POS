@@ -822,14 +822,16 @@ model SupplierPayable {
 }
 
 model SupplierPayment {
-  id           String                @id @default(cuid())
-  payableId    String
-  amount       Decimal               @db.Decimal(10, 2)
-  method       SupplierPaymentMethod @default(CASH)
-  referenceNo  String?
-  notes        String?
-  paidAt       DateTime              @default(now())
-  recordedById String
+  id            String                @id @default(cuid())
+  payableId     String
+  amount        Decimal               @db.Decimal(10, 2)
+  method        SupplierPaymentMethod @default(CASH)
+  referenceNo   String?
+  notes         String?
+  proofImageUrl String?               @db.Text
+  proofFileName String?
+  paidAt        DateTime              @default(now())
+  recordedById  String
 
   payable      SupplierPayable       @relation(fields: [payableId], references: [id], onDelete: Cascade)
   recordedBy   User                  @relation("RecordedSupplierPayments", fields: [recordedById], references: [id])

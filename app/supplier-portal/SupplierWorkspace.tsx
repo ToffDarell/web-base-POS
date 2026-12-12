@@ -45,7 +45,9 @@ import {
   History,
   PanelLeftClose,
   PanelLeftOpen,
-  Menu
+  Menu,
+  Eye,
+  Download
 } from 'lucide-react';
 import { AccountMenu, useAccount } from '../components/AccountContext';
 import { NotificationBell } from '../components/NotificationBell';
@@ -155,6 +157,12 @@ export default function SupplierPortalPage() {
   } = useOperations();
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [collapsed, setCollapsed] = useState(false);
+  const [viewingPaymentProof, setViewingPaymentProof] = useState<{
+    billNumber: string;
+    amount: number;
+    proofImageUrl: string;
+    proofFileName?: string | null;
+  } | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const mainRef = useRef<HTMLElement | null>(null);
 
@@ -1315,7 +1323,7 @@ export default function SupplierPortalPage() {
                   </h3>
                   <div className="overflow-x-auto">
                     <ReportTable
-                      headers={['Date paid', 'Bill / Delivery #', 'Method', 'Reference / Notes', 'Recorded by', 'Amount paid']}
+                      headers={['Date paid', 'Bill / Delivery #', 'Method', 'Reference / Notes', 'Proof', 'Recorded by', 'Amount paid']}
                       rows={supplierPaymentHistory.map((pmt) => {
                         const dt = new Date(pmt.paidAt);
                         const dateLabel = Number.isNaN(dt.getTime())
@@ -1343,6 +1351,26 @@ export default function SupplierPortalPage() {
                           pmt.drNumber ? `${pmt.billNumber} (${pmt.drNumber})` : pmt.billNumber,
                           methodText,
                           refNotes,
+                          pmt.proofImageUrl ? (
+                            <button
+                              key={`proof-${pmt.id}`}
+                              type="button"
+                              onClick={() =>
+                                setViewingPaymentProof({
+                                  billNumber: pmt.billNumber,
+                                  amount: pmt.amount,
+                                  proofImageUrl: pmt.proofImageUrl!,
+                                  proofFileName: pmt.proofFileName
+                                })
+                              }
+                              className="inline-flex items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 active:scale-[0.97] transition-[background-color,transform] duration-150 cursor-pointer whitespace-nowrap"
+                            >
+                              <Eye className="h-3 w-3" aria-hidden="true" />
+                              <span>View proof</span>
+                            </button>
+                          ) : (
+                            '—'
+                          ),
                           pmt.recordedBy,
                           money(pmt.amount)
                         ];
@@ -2520,6 +2548,63 @@ export default function SupplierPortalPage() {
           </div>
         </div>
       )}
+      {viewingPaymentProof && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-xs"
+          onClick={() => setViewingPaymentProof(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-border px-4 py-3">
+              <div>
+                <h3 className="text-sm font-semibold text-foreground">
+                  Proof of Payment · {viewingPaymentProof.billNumber}
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  {money(viewingPaymentProof.amount)} · {viewingPaymentProof.proofFileName || 'Receipt attachment'}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <a
+                  href={viewingPaymentProof.proofImageUrl}
+                  download={viewingPaymentProof.proofFileName || `proof-${viewingPaymentProof.billNumber}`}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-input bg-background px-2.5 text-xs font-medium text-foreground hover:bg-accent"
+                >
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Download</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setViewingPaymentProof(null)}
+                  className="rounded-lg p-1 text-muted-foreground hover:bg-accent cursor-pointer"
+                  aria-label="Close proof viewer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 overflow-auto bg-secondary/40 p-4 flex items-center justify-center">
+              {viewingPaymentProof.proofImageUrl.startsWith('data:application/pdf') ? (
+                <iframe
+                  src={viewingPaymentProof.proofImageUrl}
+                  title="Proof of payment PDF"
+                  className="h-[68vh] w-full rounded-lg border border-border bg-white"
+                />
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={viewingPaymentProof.proofImageUrl}
+                  alt={`Proof of payment for ${viewingPaymentProof.billNumber}`}
+                  className="max-h-[70vh] max-w-full rounded-lg border border-border object-contain shadow-sm"
+                />
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       <NotificationPopupStack
         onSelectNotification={(notif) => {
           if (notif.branchId && notif.branchId !== selectedBranchId) {

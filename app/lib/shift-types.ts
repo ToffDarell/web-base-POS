@@ -99,6 +99,9 @@ export interface ShiftSummaryRecord {
   chargeAmount: number;
   discountTotal: number;
   regDiscAmount: number;
+  scDiscAmount?: number;
+  pwdDiscAmount?: number;
+  scLessVatAmount?: number;
   vatableSales: number;
   vatExemptSales: number;
   vatAmount: number;
@@ -107,6 +110,7 @@ export interface ShiftSummaryRecord {
   returnCount: number;
   returnTotal: number;
   refundTotal: number;
+  totalItems?: number;
   transactionCount: number;
   expectedCash: number;
   actualCashCount: number | null;
@@ -138,10 +142,16 @@ export interface ZReadingRecord {
   transactionCount: number;
   grossSales: number;
   discountTotal: number;
+  regDiscAmount?: number;
+  scDiscAmount?: number;
+  pwdDiscAmount?: number;
+  scLessVatAmount?: number;
+  totalItems?: number;
   voidCount: number;
   voidTotal: number;
   returnCount: number;
   returnTotal: number;
+  refundTotal?: number;
   netSales: number;
   vatableSales: number;
   vatExemptSales: number;

@@ -12,6 +12,7 @@ import {
 } from '../lib/shift-types';
 import type { BranchInfo } from '../lib/pasarabu-data';
 import { printHtmlDocument } from '../lib/print-slip';
+import { buildXReadThermalHtml } from '../lib/reading-slips';
 
 function fmt(n: number): string {
   return n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -345,76 +346,12 @@ export function ShiftXReadingModal({
   };
 
   const handlePrintDenomination = () => {
-    const printedAt = new Date().toLocaleString('en-PH', {
-      timeZone: 'Asia/Manila',
-      month: 'short',
-      day: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: true
-    });
-
-    const slipDenomLabel = (v: number) =>
-      v < 1 ? `.${String(Math.round(v * 100)).padStart(2, '0')}` : String(v);
-
-    const denomRows = DENOMINATION_SPECS.map((s) => {
-      const qty = denoms[s.key] || 0;
-      const sub = qty * s.value;
-      return `<tr>
-        <td class="qty">${qty.toLocaleString('en-PH')}</td>
-        <td class="x">X ${slipDenomLabel(s.value)}</td>
-        <td class="r">${fmt(sub)}</td>
-      </tr>`;
-    }).join('');
-
     printHtmlDocument(
-      'DENOMINATION & X-READING',
-      `
-      <h2>${branch.name}</h2>
-      <h3>DENOMINATION</h3>
-      <p>${printedAt}</p>
-      <p class="small">Cashier: ${displayShift.cashierName} · ${displayShift.registerNo}</p>
-      <hr class="dash"/>
-      <table>${denomRows}</table>
-      <hr class="solid"/>
-      <table>
-        <tr class="big"><td>TOTAL:</td><td class="r">${fmt(totalCashCount)}</td></tr>
-        <tr class="bold"><td>GCASH:</td><td class="r">${fmt(displayShift.paymentBreakdown.GCASH)}</td></tr>
-        <tr class="bold"><td>MAYA:</td><td class="r">${fmt(displayShift.paymentBreakdown.MAYA)}</td></tr>
-        <tr class="bold"><td>CARD:</td><td class="r">${fmt(displayShift.paymentBreakdown.CREDIT_CARD)}</td></tr>
-        <tr class="bold"><td>CHARGE:</td><td class="r">${fmt(displayShift.paymentBreakdown.CHARGE_ACCOUNT)}</td></tr>
-      </table>
-      <hr class="dash"/>
-      <p class="bold">X-READING CUT-OFF SUMMARY</p>
-      <p class="small">X-Reading #: ${displayShift.xReadingNo ? String(displayShift.xReadingNo).padStart(4, '0') : 'INTERIM'}</p>
-      <table>
-        <tr><td>GROSS AMOUNT:</td><td class="r">${fmt(displayShift.grossSales)}</td></tr>
-        <tr><td>DISCOUNTS:</td><td class="r">-${fmt(displayShift.discountTotal)}</td></tr>
-        <tr><td class="bold">NET AMOUNT:</td><td class="r bold">${fmt(displayShift.netSales)}</td></tr>
-        <tr><td>VATABLE SALES:</td><td class="r">${fmt(displayShift.vatableSales)}</td></tr>
-        <tr><td>12% VAT AMOUNT:</td><td class="r">${fmt(displayShift.vatAmount)}</td></tr>
-        <tr><td>VAT-EXEMPT SALES:</td><td class="r">${fmt(displayShift.vatExemptSales)}</td></tr>
-        <tr><td>TOTAL VOID (${displayShift.voidCount}):</td><td class="r">${fmt(displayShift.voidTotal)}</td></tr>
-        <tr><td>TOTAL RETURN (${displayShift.returnCount}):</td><td class="r">${fmt(displayShift.returnTotal)}</td></tr>
-      </table>
-      <hr class="dash"/>
-      <table>
-        <tr><td>OPENING FUND:</td><td class="r">${fmt(displayShift.openingFund)}</td></tr>
-        <tr><td>CASH SALES:</td><td class="r">${fmt(displayShift.cashSales)}</td></tr>
-        <tr><td>T. CASH IN:</td><td class="r">${fmt(displayShift.cashInTotal)}</td></tr>
-        <tr><td>T. CASH OUT:</td><td class="r">${fmt(displayShift.cashOutTotal)}</td></tr>
-        <tr class="bold"><td>EXPECTED CASH:</td><td class="r">${fmt(displayShift.expectedCash)}</td></tr>
-        <tr class="bold"><td>ACTUAL CASH COUNT:</td><td class="r">${fmt(totalCashCount)}</td></tr>
-        <tr class="big"><td>VARIANCE:</td><td class="r">${variance > 0 ? `+${fmt(variance)}` : fmt(variance)}</td></tr>
-      </table>
-      <hr class="solid"/>
-      <p class="small">TIN: ${branch.tinNo} · MIN: ${branch.minNo}</p>
-      <p class="small">PTU / Permit: ${branch.permitNo}</p>
-      <p class="small">PRINTED: ${printedAt}</p>
-      <p style="margin-top:14px">Cashier: ______________________</p>
-      <p style="margin-top:14px">Supervisor: ___________________</p>
-      `,
+      'XREAD REPORT',
+      buildXReadThermalHtml(branch, displayShift, {
+        denominations: denoms,
+        actualCashCount: totalCashCount
+      }),
       'receipt'
     );
   };

@@ -6,6 +6,7 @@ import type { BranchInfo, SalesInvoiceRecord } from '../../lib/pasarabu-data';
 import type { ZReadingRecord, ZReadingsPayload } from '../../lib/shift-types';
 import { cents, money } from '../../lib/reporting';
 import { printHtmlDocument } from '../../lib/print-slip';
+import { buildZReadThermalHtml } from '../../lib/reading-slips';
 
 export function ZReadingReport({
   id,
@@ -143,25 +144,85 @@ export function ZReadingReport({
   );
 
   const handlePrintBirZ = () => {
-    printHtmlDocument(
-      'BIR Z-Reading',
-      `
-      <h2>${branch.name}</h2>
-      <p class="small">${branch.address}</p>
-      <p class="small">TIN: ${branch.tinNo} · MIN: ${branch.minNo}</p>
-      <p class="small">Permit #: ${branch.permitNo}</p>
-      <hr class="solid"/>
-      <p class="b">${activeZ ? `OFFICIAL BIR Z-READING #${String(activeZ.zReadingNo).padStart(6, '0')}` : 'Z-READING PREVIEW (UNPOSTED)'}</p>
-      <hr class="dash"/>
-      <table>${rows.map(([k, v]) => `<tr><td>${k}</td><td class="r b">${v}</td></tr>`).join('')}</table>
-      <hr class="dash"/>
-      <p class="b">PAYMENT METHOD BREAKDOWN</p>
-      <table>${paymentRows.map(([m, v]) => `<tr><td>${m}</td><td class="r">${money(v)}</td></tr>`).join('')}</table>
-      <hr class="solid"/>
-      <p class="small">Printed: ${new Date().toLocaleString('en-PH', { timeZone: 'Asia/Manila' })}</p>
-      `,
-      'receipt'
+    const livePaymentBreakdown = {
+      CASH: paymentRows.find(([m]) => m === 'CASH')?.[1] ?? 0,
+      GCASH: paymentRows.find(([m]) => m === 'GCASH')?.[1] ?? 0,
+      MAYA: paymentRows.find(([m]) => m === 'MAYA')?.[1] ?? 0,
+      CREDIT_CARD: paymentRows.find(([m]) => m === 'CREDIT_CARD')?.[1] ?? 0,
+      CHARGE_ACCOUNT: paymentRows.find(([m]) => m === 'CHARGE_ACCOUNT')?.[1] ?? 0
+    };
+
+    const liveItemsCount = completed.reduce(
+      (sum, sale) => sum + sale.items.reduce((acc, item) => acc + item.qty, 0),
+      0
     );
+    const liveRegDisc =
+      completed
+        .filter((s) => s.discountType === 'REGULAR')
+        .reduce((sum, s) => sum + cents(s.discountAmount), 0) / 100;
+    const liveScPwdDisc =
+      completed
+        .filter((s) => s.discountType === 'SENIOR' || s.discountType === 'PWD')
+        .reduce((sum, s) => sum + cents(s.discountAmount), 0) / 100;
+    const liveScLessVat =
+      completed
+        .filter((s) => s.discountType === 'SENIOR' || s.discountType === 'PWD')
+        .reduce(
+          (sum, s) =>
+            sum + Math.max(0, cents(s.grossAmount) - cents(s.vatExemptSales) - cents(s.discountAmount)),
+          0
+        ) / 100;
+
+    const slipHtml = activeZ
+      ? buildZReadThermalHtml(branch, {
+          zCounterNo: activeZ.zReadingNo,
+          resetCounter: 1,
+          registerNo: activeZ.registerNo,
+          beginBalance: activeZ.previousGrandTotal,
+          endingBalance: activeZ.newGrandTotal,
+          transactionCount: activeZ.transactionCount,
+          firstSiNumber: activeZ.firstSiNumber,
+          lastSiNumber: activeZ.lastSiNumber,
+          netAmount: activeZ.netSales,
+          totalRefund: activeZ.refundTotal ?? activeZ.returnTotal,
+          totalReturns: activeZ.returnTotal,
+          totalVoid: activeZ.voidTotal,
+          totalItems: activeZ.totalItems ?? activeZ.transactionCount,
+          regDiscount: activeZ.regDiscAmount ?? 0,
+          chargeAmount: activeZ.paymentBreakdown.CHARGE_ACCOUNT ?? 0,
+          cashSales: activeZ.paymentBreakdown.CASH ?? 0,
+          paymentBreakdown: activeZ.paymentBreakdown,
+          scLessVatAmount: activeZ.scLessVatAmount ?? 0,
+          scDiscVatExempt: (activeZ.scDiscAmount ?? 0) + (activeZ.pwdDiscAmount ?? 0),
+          grossAmount: activeZ.grossSales,
+          preparedBy: activeZ.generatedBy,
+          timestamp: new Date(activeZ.createdAt)
+        })
+      : buildZReadThermalHtml(branch, {
+          zCounterNo: ledger?.nextZReadingNo ?? 1,
+          resetCounter: 1,
+          isPreview: true,
+          registerNo: branch.registerNo,
+          beginBalance: ledger?.lastGrandTotal ?? 0,
+          endingBalance: (ledger?.lastGrandTotal ?? 0) + liveTotal('netAmount'),
+          transactionCount: completed.length,
+          firstSiNumber: invoices.map((sale) => sale.siNumber).sort()[0] ?? null,
+          lastSiNumber: invoices.map((sale) => sale.siNumber).sort().at(-1) ?? null,
+          netAmount: liveTotal('netAmount'),
+          totalRefund: returned.reduce((sum, sale) => sum + cents(sale.netAmount), 0) / 100,
+          totalReturns: returned.reduce((sum, sale) => sum + cents(sale.netAmount), 0) / 100,
+          totalVoid: voided.reduce((sum, sale) => sum + cents(sale.netAmount), 0) / 100,
+          totalItems: liveItemsCount,
+          regDiscount: liveRegDisc,
+          chargeAmount: livePaymentBreakdown.CHARGE_ACCOUNT,
+          cashSales: livePaymentBreakdown.CASH,
+          paymentBreakdown: livePaymentBreakdown,
+          scLessVatAmount: liveScLessVat,
+          scDiscVatExempt: liveScPwdDisc,
+          grossAmount: liveTotal('grossAmount')
+        });
+
+    printHtmlDocument('ZREAD REPORT', slipHtml, 'receipt');
   };
 
   return (

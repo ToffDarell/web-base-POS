@@ -17,8 +17,13 @@ import {
 } from '@/lib/restock-workflow';
 import {
   createPayableForReceivingTx,
+  deleteSupplier,
+  deleteSupplierPayment,
+  listArchivedSuppliers,
   recordSupplierPayment,
+  restoreSupplier,
   reviewSupplierCatalogItem,
+  updateSupplierPayment,
   upsertSupplierCatalogItem
 } from '@/lib/supplier-supply-chain';
 import {
@@ -41,7 +46,7 @@ function fail(message: string, status: number): never {
   throw Object.assign(new Error(message), { status });
 }
 
-async function readJson(request: Request) {
+async function readJson(request: Request, maxBytes = 65536) {
   const reader = request.body?.getReader();
   if (!reader) return fail('JSON body required.', 400);
   const chunks: Uint8Array[] = [];
@@ -50,7 +55,7 @@ async function readJson(request: Request) {
     const { value, done } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > 65536) {
+    if (size > maxBytes) {
       await reader.cancel();
       return fail('Request payload too large.', 413);
     }
@@ -167,12 +172,41 @@ async function handle(request: Request) {
       return reply(result);
     }
 
-    // 1d. SUPPLIER ACCOUNTS PAYABLE PAYMENTS
+    // 1d. SUPPLIER ACCOUNTS PAYABLE PAYMENTS (RECORD, EDIT, PROOF, DELETE)
+    const PROOF_PAYLOAD_MAX_BYTES = 4 * 1024 * 1024; // 4 MB for receipt image / PDF proof
+    const editOrDeletePaymentId = path.match(/^payables\/payments\/([^/]+)$/)?.[1];
+    if (editOrDeletePaymentId && method === 'PATCH') {
+      const data = await readJson(request, PROOF_PAYLOAD_MAX_BYTES);
+      const result = await updateSupplierPayment(user, editOrDeletePaymentId, data);
+      return reply(result);
+    }
+    if (editOrDeletePaymentId && method === 'DELETE') {
+      const result = await deleteSupplierPayment(user, editOrDeletePaymentId);
+      return reply(result);
+    }
+
     const payablePaymentId = path.match(/^payables\/([^/]+)\/payments$/)?.[1];
     if (payablePaymentId && method === 'POST') {
-      const data = await readJson(request);
+      const data = await readJson(request, PROOF_PAYLOAD_MAX_BYTES);
       const result = await recordSupplierPayment(user, payablePaymentId, data);
       return reply(result, 201);
+    }
+
+    if (path === 'suppliers/archived' && method === 'GET') {
+      const result = await listArchivedSuppliers(user);
+      return reply(result);
+    }
+
+    const restoreSupplierId = path.match(/^suppliers\/([^/]+)\/restore$/)?.[1];
+    if (restoreSupplierId && method === 'POST') {
+      const result = await restoreSupplier(user, restoreSupplierId);
+      return reply(result);
+    }
+
+    const deleteSupplierId = path.match(/^suppliers\/([^/]+)$/)?.[1];
+    if (deleteSupplierId && method === 'DELETE') {
+      const result = await deleteSupplier(user, deleteSupplierId);
+      return reply(result);
     }
 
     // Suppliers are read-only on remaining store operations endpoints

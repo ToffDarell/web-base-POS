@@ -33,7 +33,7 @@ export function printHtmlDocument(
   const baseStyles =
     variant === 'receipt'
       ? `
-        @page { size: auto; margin: 10mm; }
+        @page { size: auto; margin: 4mm; }
         *, *::before, *::after { box-sizing: border-box; }
         html, body {
           width: 100%;
@@ -42,33 +42,33 @@ export function printHtmlDocument(
           background: #ffffff;
           color: #000000;
           font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-          font-size: 12px;
-          line-height: 1.4;
+          font-size: 10.5px;
+          line-height: 1.18;
         }
         .print-page {
           width: 100%;
           display: flex;
           justify-content: center;
-          padding: 8px 0;
+          padding: 0;
         }
         .print-slip {
-          width: 80mm;
+          width: 76mm;
           max-width: 100%;
           margin: 0 auto;
         }
-        h2, h3, p { margin: 2px 0; text-align: center; }
-        h2 { font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
-        h3 { font-size: 13px; font-weight: 800; letter-spacing: 0.08em; }
-        hr.solid { border: none; border-top: 1px solid #000; margin: 8px 0; }
-        hr.dash { border: none; border-top: 1px dashed #333; margin: 8px 0; }
+        h2, h3, p { margin: 1px 0; text-align: center; }
+        h2 { font-size: 11.5px; letter-spacing: 0.03em; text-transform: uppercase; }
+        h3 { font-size: 11.5px; font-weight: 800; letter-spacing: 0.06em; }
+        hr.solid { border: none; border-top: 1px solid #000; margin: 3px 0; }
+        hr.dash { border: none; border-top: 1px dashed #333; margin: 3px 0; }
         table { width: 100%; border-collapse: collapse; }
-        td, th { padding: 2px 0; }
-        .qty { width: 26%; text-align: left; }
+        td, th { padding: 0.5px 0; vertical-align: top; }
+        .qty { width: 24%; text-align: left; }
         .x { width: 32%; text-align: left; }
-        .r { text-align: right; }
+        .r { text-align: right; white-space: nowrap; }
         .bold, .b { font-weight: 700; }
-        .big { font-size: 14px; font-weight: 800; }
-        .small { font-size: 10px; }
+        .big { font-size: 12px; font-weight: 800; }
+        .small { font-size: 9.5px; }
       `
       : `
         @page { size: auto; margin: 12mm; }

@@ -17,6 +17,7 @@ import {
 } from '../../lib/shift-types';
 import { cents, money, num } from '../../lib/reporting';
 import { printHtmlDocument } from '../../lib/print-slip';
+import { buildXReadThermalHtml } from '../../lib/reading-slips';
 
 /* ----------------------------------------------------------------------------
    1. POS SALES DETAIL REPORT (LINE-BY-LINE)
@@ -1057,40 +1058,9 @@ export function XReadingHistoryReport({ branch }: { branch: BranchInfo }) {
   }, [load]);
 
   const handlePrintShift = (s: ShiftSummaryRecord) => {
-    const slipDenomLabel = (v: number) =>
-      v < 1 ? `.${String(Math.round(v * 100)).padStart(2, '0')}` : String(v);
-    const denomRows = s.denominations
-      ? DENOMINATION_SPECS.map((spec) => {
-          const qty = s.denominations?.[spec.key] || 0;
-          return `<tr><td class="qty">${qty.toLocaleString('en-PH')}</td><td class="x">X ${slipDenomLabel(spec.value)}</td><td class="r">${num(qty * spec.value)}</td></tr>`;
-        }).join('')
-      : '';
-
     printHtmlDocument(
-      `X-Reading ${s.xReadingNo ? `#${s.xReadingNo}` : 'OPEN'}`,
-      `
-      <h2>${branch.name}</h2>
-      <h3>X-READING REPORT</h3>
-      <p class="small">X-Reading #: ${s.xReadingNo ? String(s.xReadingNo).padStart(4, '0') : 'OPEN SHIFT'} · Cashier: ${s.cashierName}</p>
-      <p class="small">Opened: ${new Date(s.openedAt).toLocaleString('en-PH', { timeZone: 'Asia/Manila' })}</p>
-      ${s.closedAt ? `<p class="small">Closed: ${new Date(s.closedAt).toLocaleString('en-PH', { timeZone: 'Asia/Manila' })}</p>` : ''}
-      <hr class="dash"/>
-      <table>
-        <tr><td>NET AMOUNT:</td><td class="r bold">${num(s.netSales)}</td></tr>
-        <tr><td>CASH SALES:</td><td class="r">${num(s.cashSales)}</td></tr>
-        <tr><td>GCASH / MAYA / CARD:</td><td class="r">${num(s.othersPayment)}</td></tr>
-        <tr><td>TOTAL VOID (${s.voidCount}):</td><td class="r">${num(s.voidTotal)}</td></tr>
-        <tr><td>TOTAL RETURN (${s.returnCount}):</td><td class="r">${num(s.returnTotal)}</td></tr>
-        <tr><td>OPENING FUND:</td><td class="r">${num(s.openingFund)}</td></tr>
-        <tr><td>T. CASH IN / OUT:</td><td class="r">${num(s.cashInTotal)} / ${num(s.cashOutTotal)}</td></tr>
-        <tr class="bold"><td>EXPECTED CASH:</td><td class="r">${num(s.expectedCash)}</td></tr>
-        <tr class="bold"><td>ACTUAL CASH COUNT:</td><td class="r">${s.actualCashCount != null ? num(s.actualCashCount) : '—'}</td></tr>
-        <tr class="big"><td>VARIANCE:</td><td class="r">${s.cashDiscrepancy != null ? num(s.cashDiscrepancy) : '—'}</td></tr>
-      </table>
-      ${denomRows ? `<hr class="dash"/><p class="bold">DENOMINATION</p><table>${denomRows}</table>` : ''}
-      <hr class="solid"/>
-      <p class="small">TIN: ${branch.tinNo} · MIN: ${branch.minNo}</p>
-      `,
+      `XREAD REPORT ${s.xReadingNo ? `#${s.xReadingNo}` : 'OPEN'}`,
+      buildXReadThermalHtml(branch, s),
       'receipt'
     );
   };
