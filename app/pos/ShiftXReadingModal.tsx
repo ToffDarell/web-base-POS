@@ -27,6 +27,21 @@ interface OpeningFundModalProps {
   canDismiss?: boolean;
 }
 
+function formatCommaAmount(raw: string): string {
+  const cleaned = raw.replace(/[^0-9.]/g, '');
+  const parts = cleaned.split('.');
+  const intPart = (parts[0] || '').replace(/^0+(?=\d)/, '');
+  const withCommas = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  if (parts.length > 1) {
+    return `${withCommas || '0'}.${parts.slice(1).join('').slice(0, 2)}`;
+  }
+  return withCommas;
+}
+
+function parseCommaAmount(val: string): number {
+  return Number(val.replace(/,/g, ''));
+}
+
 export function OpeningFundModal({
   branch,
   cashierName,
@@ -36,19 +51,23 @@ export function OpeningFundModal({
   canDismiss = false
 }: OpeningFundModalProps) {
   const [mode, setMode] = useState<'direct' | 'denom'>('direct');
-  const [amountInput, setAmountInput] = useState('1000');
+  const [amountInput, setAmountInput] = useState('1,000');
   const [denoms, setDenoms] = useState<DenominationCounts>(emptyDenominations);
   const [activeKey, setActiveKey] = useState<DenominationKey>('b100');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
   const denomTotal = useMemo(() => computeDenominationTotal(denoms), [denoms]);
-  const effectiveOpeningFund = mode === 'denom' ? denomTotal : Number(amountInput) || 0;
+  const effectiveOpeningFund = mode === 'denom' ? denomTotal : parseCommaAmount(amountInput) || 0;
 
   const handlePad = (digit: string) => {
     if (mode === 'direct') {
       if (digit === 'C') setAmountInput('');
-      else setAmountInput((prev) => (prev === '0' ? digit : `${prev}${digit}`));
+      else
+        setAmountInput((prev) => {
+          const raw = prev.replace(/,/g, '');
+          return formatCommaAmount(raw === '0' ? digit : `${raw}${digit}`);
+        });
     } else {
       setDenoms((prev) => {
         if (digit === 'C') return { ...prev, [activeKey]: 0 };
@@ -156,18 +175,18 @@ export function OpeningFundModal({
                 Opening Fund (Starting Cash Drawer Float, ₱)
               </label>
               <input
-                type="number"
-                step="0.01"
-                min="0"
+                type="text"
+                inputMode="decimal"
+                placeholder="0.00"
                 value={amountInput}
-                onChange={(e) => setAmountInput(e.target.value)}
+                onChange={(e) => setAmountInput(formatCommaAmount(e.target.value))}
                 className="w-full rounded-lg border border-input bg-background px-4 py-3 font-mono text-2xl font-bold text-orange-600 dark:text-orange-400 focus:outline-none focus:border-orange-500"
               />
               <div className="flex flex-wrap gap-2 pt-1">
                 {lastClosingFund != null && lastClosingFund > 0 && (
                   <button
                     type="button"
-                    onClick={() => setAmountInput(String(lastClosingFund))}
+                    onClick={() => setAmountInput(fmt(lastClosingFund))}
                     className="px-2.5 py-1 rounded-md border border-orange-500/40 bg-orange-500/10 text-xs font-mono font-semibold text-orange-700 dark:text-orange-300 hover:bg-orange-500/20 cursor-pointer"
                   >
                     Carry over last closing: ₱{fmt(lastClosingFund)}
@@ -177,7 +196,7 @@ export function OpeningFundModal({
                   <button
                     key={preset}
                     type="button"
-                    onClick={() => setAmountInput(String(preset))}
+                    onClick={() => setAmountInput(preset.toLocaleString('en-PH'))}
                     className="px-2.5 py-1 rounded-md border border-input bg-background text-xs font-mono text-foreground hover:bg-accent cursor-pointer"
                   >
                     ₱{fmt(preset)}
@@ -203,14 +222,14 @@ export function OpeningFundModal({
                   >
                     <span className="font-mono text-xs font-bold w-14 text-foreground">{spec.label}</span>
                     <input
-                      type="number"
-                      min="0"
-                      value={count || ''}
+                      type="text"
+                      inputMode="numeric"
+                      value={count ? count.toLocaleString('en-PH') : ''}
                       onFocus={() => setActiveKey(spec.key)}
                       onChange={(e) =>
                         setDenoms((prev) => ({
                           ...prev,
-                          [spec.key]: Math.max(0, Math.floor(Number(e.target.value) || 0))
+                          [spec.key]: Math.max(0, Math.floor(parseCommaAmount(e.target.value) || 0))
                         }))
                       }
                       className="w-16 rounded-md border border-input bg-background px-2 py-1 text-right font-mono text-xs font-semibold text-foreground"
@@ -310,7 +329,7 @@ export function ShiftXReadingModal({
   const handleCashMovementSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!showCashDrawerForm) return;
-    const amt = Number(moveAmount);
+    const amt = parseCommaAmount(moveAmount);
     if (!Number.isFinite(amt) || amt <= 0) {
       setError('Enter a valid amount greater than zero.');
       return;
@@ -434,14 +453,17 @@ export function ShiftXReadingModal({
               {showCashDrawerForm === 'CASH_IN' ? 'Record Cash In (+)' : 'Record Cash Out (-)'}:
             </span>
             <input
-              type="number"
-              step="0.01"
-              min="0.01"
+              type="text"
+              inputMode="decimal"
               required
               placeholder="Amount (₱)"
               value={moveAmount}
-              onChange={(e) => setMoveAmount(e.target.value)}
-              className="w-32 rounded-md border border-input bg-background px-2.5 py-1.5 font-mono text-xs text-foreground"
+              onChange={(e) => setMoveAmount(formatCommaAmount(e.target.value))}
+              onBlur={() => {
+                const n = parseCommaAmount(moveAmount);
+                if (Number.isFinite(n) && n > 0) setMoveAmount(fmt(n));
+              }}
+              className="w-36 rounded-md border border-input bg-background px-2.5 py-1.5 font-mono text-xs text-foreground"
             />
             <input
               type="text"
@@ -499,15 +521,15 @@ export function ShiftXReadingModal({
                         {spec.label}
                       </span>
                       <input
-                        type="number"
-                        min="0"
+                        type="text"
+                        inputMode="numeric"
                         disabled={displayShift.status === 'CLOSED'}
-                        value={count || ''}
+                        value={count ? count.toLocaleString('en-PH') : ''}
                         onFocus={() => setActiveKey(spec.key)}
                         onChange={(e) =>
                           setDenoms((prev) => ({
                             ...prev,
-                            [spec.key]: Math.max(0, Math.floor(Number(e.target.value) || 0))
+                            [spec.key]: Math.max(0, Math.floor(parseCommaAmount(e.target.value) || 0))
                           }))
                         }
                         className="w-16 rounded-md border border-input bg-background px-2 py-1 text-center font-mono text-xs font-bold text-foreground"
@@ -546,15 +568,15 @@ export function ShiftXReadingModal({
                         {spec.label}
                       </span>
                       <input
-                        type="number"
-                        min="0"
+                        type="text"
+                        inputMode="numeric"
                         disabled={displayShift.status === 'CLOSED'}
-                        value={count || ''}
+                        value={count ? count.toLocaleString('en-PH') : ''}
                         onFocus={() => setActiveKey(spec.key)}
                         onChange={(e) =>
                           setDenoms((prev) => ({
                             ...prev,
-                            [spec.key]: Math.max(0, Math.floor(Number(e.target.value) || 0))
+                            [spec.key]: Math.max(0, Math.floor(parseCommaAmount(e.target.value) || 0))
                           }))
                         }
                         className="w-16 rounded-md border border-input bg-background px-2 py-1 text-center font-mono text-xs font-bold text-foreground"

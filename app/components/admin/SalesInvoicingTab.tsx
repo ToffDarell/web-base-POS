@@ -11,6 +11,7 @@ import {
   ChargeAccountRecord
 } from '../../lib/pasarabu-data';
 import { usePersistedState } from '../../lib/usePersistedState';
+import { FormattedNumberInput } from '../NumericInput';
 
 const SALES_VIEWS = ['invoices', 'ar'] as const;
 
@@ -487,12 +488,10 @@ export function SalesInvoicingTab({
               <div className="text-slate-300 font-medium">{payingAccount.companyName}</div>
               <div>
                 <label className="mb-1 block text-slate-400">Payment Amount (₱)</label>
-                <input
-                  type="number"
-                  step="0.01"
+                <FormattedNumberInput
                   required
                   value={paymentAmount}
-                  onChange={(e) => setPaymentAmount(e.target.value)}
+                  onValueChange={setPaymentAmount}
                   className="w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-white"
                 />
               </div>

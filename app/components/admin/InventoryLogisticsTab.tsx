@@ -32,7 +32,7 @@ import {
 import { usePersistedState } from '../../lib/usePersistedState';
 import { useOperations } from '../OperationsContext';
 import { DeliveryAuditTrailPanel, RequestInlineTimeline } from '../DeliveryAuditTrailPanel';
-import { NumericInput } from '../NumericInput';
+import { FormattedNumberInput, NumericInput } from '../NumericInput';
 import {
   InventoryValuationReorderReport,
   StockCheckSheetReport
@@ -1174,14 +1174,12 @@ export function InventoryLogisticsTab({
                       {p.adjustmentQty > 0 ? `+${p.adjustmentQty}` : p.adjustmentQty}
                     </td>
                     <td className="px-3 py-2.5 text-right">
-                      <input
-                        type="number"
-                        min="0"
-                        step="1"
+                      <FormattedNumberInput
+                        allowDecimal={false}
                         aria-label={`Actual count for ${p.itemName}`}
                         value={val}
-                        onChange={(e) =>
-                          setAuditCounts({ ...auditCounts, [p.id]: e.target.value })
+                        onValueChange={(next) =>
+                          setAuditCounts({ ...auditCounts, [p.id]: next })
                         }
                         className="w-20 rounded border border-slate-700 bg-slate-900 px-2 py-1 text-right font-mono text-xs text-white focus:border-amber-500 focus:outline-hidden"
                       />
@@ -1734,16 +1732,14 @@ export function InventoryLogisticsTab({
                               </div>
                             </div>
                             <div className="flex items-center gap-1.5 shrink-0">
-                              <input
-                                type="number"
-                                min={1}
-                                step={1}
+                              <FormattedNumberInput
+                                allowDecimal={false}
                                 required
                                 value={planLineQtys[item.productId] ?? String(item.plannedQty)}
-                                onChange={(e) =>
+                                onValueChange={(next) =>
                                   setPlanLineQtys((prev) => ({
                                     ...prev,
-                                    [item.productId]: e.target.value
+                                    [item.productId]: next
                                   }))
                                 }
                                 className="w-20 rounded border border-slate-700 bg-slate-900 px-2 py-1 text-right font-mono text-white"
@@ -1811,13 +1807,11 @@ export function InventoryLogisticsTab({
                       </div>
                       <div>
                         <label className="mb-1 block text-muted-foreground">Quantity</label>
-                        <input
-                          type="number"
-                          min={1}
-                          step={1}
+                        <FormattedNumberInput
+                          allowDecimal={false}
                           required
                           value={planFallbackQty}
-                          onChange={(e) => setPlanFallbackQty(e.target.value)}
+                          onValueChange={setPlanFallbackQty}
                           className="w-full rounded-md border border-input bg-background px-2.5 py-1.5 font-mono text-foreground focus:border-primary focus:outline-hidden"
                         />
                       </div>
@@ -1870,27 +1864,21 @@ export function InventoryLogisticsTab({
                       </div>
                       <div>
                         <label className="mb-1 block text-muted-foreground">Unit cost (₱)</label>
-                        <input
-                          type="number"
-                          min={0}
-                          step="0.01"
+                        <FormattedNumberInput
                           required
                           placeholder="0.00"
                           value={quickProdCost}
-                          onChange={(e) => setQuickProdCost(e.target.value)}
+                          onValueChange={setQuickProdCost}
                           className="w-full rounded-md border border-input bg-background px-2.5 py-1.5 font-mono text-foreground focus:border-primary focus:outline-hidden"
                         />
                       </div>
                       <div className="sm:col-span-2">
                         <label className="mb-1 block text-muted-foreground">Retail price (₱)</label>
-                        <input
-                          type="number"
-                          min={0.01}
-                          step="0.01"
+                        <FormattedNumberInput
                           required
                           placeholder="0.00"
                           value={quickProdRetail}
-                          onChange={(e) => setQuickProdRetail(e.target.value)}
+                          onValueChange={setQuickProdRetail}
                           className="w-full rounded-md border border-input bg-background px-2.5 py-1.5 font-mono text-foreground focus:border-primary focus:outline-hidden"
                         />
                       </div>
@@ -1925,13 +1913,12 @@ export function InventoryLogisticsTab({
                         </select>
                       </div>
                       <div>
-                        <input
-                          type="number"
-                          min={1}
+                        <FormattedNumberInput
+                          allowDecimal={false}
                           required
                           aria-label="Quantity"
                           value={planFallbackQty}
-                          onChange={(e) => setPlanFallbackQty(e.target.value)}
+                          onValueChange={setPlanFallbackQty}
                           className="w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-white"
                         />
                       </div>

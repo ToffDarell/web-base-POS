@@ -3,6 +3,7 @@
 import { AccountMenu, useAccount } from '../components/AccountContext';
 import { NotificationBell } from '../components/NotificationBell';
 import { NotificationPopupStack } from '../components/NotificationPopupStack';
+import { FormattedNumberInput } from '../components/NumericInput';
 import { useOperations } from '../components/OperationsContext';
 import { specialDiscount, cents } from '../lib/reporting';
 import { PrintReportButton } from '../components/reports/PrintReportButton';
@@ -1927,14 +1928,12 @@ export default function CounterRegisterPage() {
             </div>
             <label className="block space-y-1.5 text-xs font-medium text-muted-foreground">
               <span>Amount added to drawer (₱)</span>
-              <input
-                type="number"
-                min="1"
-                step="1"
+              <FormattedNumberInput
+                allowDecimal={false}
                 autoFocus
                 required
                 value={cashInDraft}
-                onChange={(e) => setCashInDraft(e.target.value)}
+                onValueChange={setCashInDraft}
                 className="h-10 w-full rounded-lg border border-input bg-background px-3 font-mono text-sm font-semibold text-foreground focus:border-primary focus:outline-hidden"
               />
             </label>
@@ -1987,14 +1986,11 @@ export default function CounterRegisterPage() {
             </label>
             <label className="block space-y-1.5 text-xs font-medium text-muted-foreground">
               <span>Amount</span>
-              <input
+              <FormattedNumberInput
                 className="block h-10 w-full rounded-lg border border-input bg-background px-3 font-mono text-sm font-semibold text-foreground focus:border-primary focus:outline-hidden"
-                type="number"
-                min="0"
-                step="0.01"
                 required
                 value={discountValue}
-                onChange={(event) => setDiscountValue(event.target.value)}
+                onValueChange={setDiscountValue}
               />
             </label>
             <p className="text-xs text-muted-foreground">
@@ -2274,13 +2270,12 @@ export default function CounterRegisterPage() {
                   <label className="block text-xs font-medium text-muted-foreground">
                     {paymentMethod === 'CASH' ? 'Cash received (₱)' : `${paymentMethod} received (₱)`}
                   </label>
-                  <input
-                    type="number"
+                  <FormattedNumberInput
                     autoFocus
                     value={tenderCash}
-                    onChange={(e) => {
+                    onValueChange={(val) => {
                       setTenderError('');
-                      setTenderCash(e.target.value);
+                      setTenderCash(val);
                     }}
                     placeholder="0.00"
                     className="mt-1 w-full rounded-xl border border-input bg-background p-3 font-mono text-2xl font-bold text-foreground focus:border-primary focus:outline-hidden"
@@ -2413,15 +2408,12 @@ export default function CounterRegisterPage() {
 
               <label className="block space-y-1.5 text-xs font-medium text-muted-foreground">
                 <span>Amount</span>
-                <input
+                <FormattedNumberInput
                   className="block h-10 w-full rounded-lg border border-input bg-background px-3 font-mono text-sm font-semibold text-foreground focus:border-primary focus:outline-hidden"
-                  type="number"
-                  min="0"
-                  step="0.01"
                   placeholder={seniorKind === 'PERCENT' ? 'e.g. 20' : 'e.g. 50'}
                   value={seniorAmountInput}
-                  onChange={(event) => {
-                    setSeniorAmountInput(event.target.value);
+                  onValueChange={(val) => {
+                    setSeniorAmountInput(val);
                     if (seniorError) setSeniorError('');
                   }}
                 />
@@ -2836,13 +2828,10 @@ export default function CounterRegisterPage() {
 
             <div className="space-y-1">
               <label className="block text-xs font-semibold">New Unit Price (₱) *</label>
-              <input
-                type="number"
-                step="0.01"
-                min="0.01"
+              <FormattedNumberInput
                 required
                 value={priceOverrideDraft}
-                onChange={(e) => setPriceOverrideDraft(e.target.value)}
+                onValueChange={setPriceOverrideDraft}
                 className="w-full rounded-lg border border-input bg-background px-3 py-2 font-mono text-sm font-bold"
               />
               {Number(priceOverrideDraft) > 0 &&

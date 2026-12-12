@@ -1,7 +1,7 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { NumericInput } from '../NumericInput';
+import { FormattedNumberInput, NumericInput } from '../NumericInput';
 
 import React, { useState, useMemo } from 'react';
 import {
@@ -1243,11 +1243,10 @@ export function ProductMasterTab({
                 <label className="mb-1 block text-slate-400">
                   Adjustment Percentage (+% or -%)
                 </label>
-                <input
-                  type="number"
-                  step="0.5"
+                <FormattedNumberInput
+                  allowNegative
                   value={bulkPercent}
-                  onChange={(e) => setBulkPercent(e.target.value)}
+                  onValueChange={setBulkPercent}
                   className="w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-sm text-white"
                 />
               </div>

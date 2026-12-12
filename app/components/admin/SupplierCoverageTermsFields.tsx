@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { FormattedNumberInput } from '../NumericInput';
 import type { BranchInfo, SupplierTerms } from '../../lib/pasarabu-data';
 import {
   PAYMENT_TIMING_OPTIONS,
@@ -203,13 +204,10 @@ export function SupplierCoverageTermsFields({
               <label className={labelCls}>
                 {value.paymentTiming === 'NET_DAYS' ? 'Net days (required)' : 'PDC days (optional)'}
               </label>
-              <input
-                type="number"
-                min={1}
-                max={3650}
-                step={1}
+              <FormattedNumberInput
+                allowDecimal={false}
                 value={value.paymentNetDays}
-                onChange={(e) => onChange({ ...value, paymentNetDays: e.target.value })}
+                onValueChange={(next) => onChange({ ...value, paymentNetDays: next })}
                 placeholder="e.g. 30"
                 className={`${inputCls} font-mono`}
               />

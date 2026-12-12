@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { PackageCheck, Pencil, Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { FormattedNumberInput } from '../components/NumericInput';
 import type { ProductMasterRecord } from '../lib/pasarabu-data';
 import type {
   SupplierAvailability,
@@ -392,37 +393,30 @@ export function SupplierCatalogPanel({
 
             <label className="space-y-1 block sm:col-span-2">
               <span className="font-medium text-muted-foreground">Supplier cost (₱)</span>
-              <input
-                type="number"
-                min={0}
-                step="0.01"
+              <FormattedNumberInput
                 required
                 placeholder="0.00"
                 value={offerCost}
-                onChange={(e) => setOfferCost(e.target.value)}
+                onValueChange={setOfferCost}
                 className="h-9 w-full rounded-lg border border-input bg-background px-2.5 font-mono text-foreground"
               />
             </label>
             <label className="space-y-1 block sm:col-span-2">
               <span className="font-medium text-muted-foreground">Available warehouse qty</span>
-              <input
-                type="number"
-                min={0}
-                step={1}
+              <FormattedNumberInput
+                allowDecimal={false}
                 required
                 value={offerQty}
-                onChange={(e) => setOfferQty(e.target.value)}
+                onValueChange={setOfferQty}
                 className="h-9 w-full rounded-lg border border-input bg-background px-2.5 font-mono text-foreground"
               />
             </label>
             <label className="space-y-1 block sm:col-span-2">
               <span className="font-medium text-muted-foreground">Minimum order qty</span>
-              <input
-                type="number"
-                min={1}
-                step={1}
+              <FormattedNumberInput
+                allowDecimal={false}
                 value={offerMinOrder}
-                onChange={(e) => setOfferMinOrder(e.target.value)}
+                onValueChange={setOfferMinOrder}
                 className="h-9 w-full rounded-lg border border-input bg-background px-2.5 font-mono text-foreground"
               />
             </label>
@@ -509,16 +503,14 @@ export function SupplierCatalogPanel({
                         </select>
                       </td>
                       <td className="px-3 py-2.5 text-right">
-                        <input
-                          type="number"
-                          min={0}
-                          step={1}
+                        <FormattedNumberInput
+                          allowDecimal={false}
                           disabled={isAdminPreview || draft.availability === 'OUT_OF_STOCK'}
                           value={draft.availability === 'OUT_OF_STOCK' ? '0' : draft.qty}
-                          onChange={(e) =>
+                          onValueChange={(next) =>
                             setDrafts((prev) => ({
                               ...prev,
-                              [p.id]: { ...draft, qty: e.target.value }
+                              [p.id]: { ...draft, qty: next }
                             }))
                           }
                           className="h-8 w-24 rounded-md border border-input bg-card px-2 text-right font-mono text-xs text-foreground disabled:opacity-50"
@@ -734,13 +726,10 @@ export function SupplierCatalogPanel({
 
               <label className="space-y-1 block sm:col-span-3">
                 <span className="font-medium text-muted-foreground">Agreed cost (₱)</span>
-                <input
-                  type="number"
-                  min={0}
-                  step="0.01"
+                <FormattedNumberInput
                   required
                   value={editCost}
-                  onChange={(e) => setEditCost(e.target.value)}
+                  onValueChange={setEditCost}
                   className="h-9 w-full rounded-lg border border-input bg-background px-2.5 font-mono text-foreground"
                 />
               </label>
@@ -760,12 +749,10 @@ export function SupplierCatalogPanel({
 
                   <label className="space-y-1 block sm:col-span-2">
                     <span className="font-medium text-muted-foreground">Qty per box / pack</span>
-                    <input
-                      type="number"
-                      min={1}
-                      step={1}
+                    <FormattedNumberInput
+                      allowDecimal={false}
                       value={editQtyPerBox}
-                      onChange={(e) => setEditQtyPerBox(e.target.value)}
+                      onValueChange={setEditQtyPerBox}
                       className="h-9 w-full rounded-lg border border-input bg-background px-2.5 font-mono text-foreground"
                     />
                   </label>
@@ -787,25 +774,21 @@ export function SupplierCatalogPanel({
 
               <label className="space-y-1 block sm:col-span-2">
                 <span className="font-medium text-muted-foreground">Warehouse qty</span>
-                <input
-                  type="number"
-                  min={0}
-                  step={1}
+                <FormattedNumberInput
+                  allowDecimal={false}
                   disabled={editAvailability === 'OUT_OF_STOCK'}
                   value={editAvailability === 'OUT_OF_STOCK' ? '0' : editQty}
-                  onChange={(e) => setEditQty(e.target.value)}
+                  onValueChange={setEditQty}
                   className="h-9 w-full rounded-lg border border-input bg-background px-2.5 font-mono text-foreground disabled:opacity-50"
                 />
               </label>
 
               <label className="space-y-1 block sm:col-span-2">
                 <span className="font-medium text-muted-foreground">Min order qty</span>
-                <input
-                  type="number"
-                  min={1}
-                  step={1}
+                <FormattedNumberInput
+                  allowDecimal={false}
                   value={editMinOrder}
-                  onChange={(e) => setEditMinOrder(e.target.value)}
+                  onValueChange={setEditMinOrder}
                   className="h-9 w-full rounded-lg border border-input bg-background px-2.5 font-mono text-foreground"
                 />
               </label>

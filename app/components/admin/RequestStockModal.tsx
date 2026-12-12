@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { PackagePlus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { FormattedNumberInput } from '../NumericInput';
 import {
   computeEndingBalance,
   type BranchInfo,
@@ -416,15 +417,13 @@ export function RequestStockModal({
                             {isChecked && (
                               <div className="flex items-center gap-1.5 shrink-0">
                                 <span className="text-[11px] text-muted-foreground">Qty:</span>
-                                <input
-                                  type="number"
-                                  min={1}
-                                  step={1}
+                                <FormattedNumberInput
+                                  allowDecimal={false}
                                   value={selectedQtyByProduct[p.id] ?? ''}
-                                  onChange={(e) =>
+                                  onValueChange={(next) =>
                                     setSelectedQtyByProduct((prev) => ({
                                       ...prev,
-                                      [p.id]: e.target.value
+                                      [p.id]: next
                                     }))
                                   }
                                   className="h-8 w-20 rounded-md border border-input bg-card px-2 text-right font-mono text-xs text-foreground focus:border-primary focus:outline-hidden"
@@ -493,12 +492,10 @@ export function RequestStockModal({
                     </label>
                     <label className="space-y-1 block">
                       <span className="font-medium text-muted-foreground">Quantity</span>
-                      <input
-                        type="number"
-                        min={1}
-                        step={1}
+                      <FormattedNumberInput
+                        allowDecimal={false}
                         value={customQty}
-                        onChange={(e) => setCustomQty(e.target.value)}
+                        onValueChange={setCustomQty}
                         className="h-9 w-full rounded-lg border border-input bg-background px-2.5 font-mono text-xs text-foreground focus:border-primary focus:outline-hidden"
                       />
                     </label>

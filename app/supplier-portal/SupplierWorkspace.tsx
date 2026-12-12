@@ -1,6 +1,7 @@
 'use client';
 
 import { useOperations } from '../components/OperationsContext';
+import { FormattedNumberInput } from '../components/NumericInput';
 import { ReportTable } from '../components/reports/ReportTable';
 import { money, cents } from '../lib/reporting';
 import { Button } from '@/components/ui/button';
@@ -2329,15 +2330,13 @@ export default function SupplierPortalPage() {
                           </label>
                           {checked && (
                             <div className="flex items-center gap-1 shrink-0">
-                              <input
-                                type="number"
-                                min={1}
-                                step={1}
+                              <FormattedNumberInput
+                                allowDecimal={false}
                                 value={planSelectedQtys[p.id] ?? ''}
-                                onChange={(e) =>
+                                onValueChange={(next) =>
                                   setPlanSelectedQtys((prev) => ({
                                     ...prev,
-                                    [p.id]: e.target.value
+                                    [p.id]: next
                                   }))
                                 }
                                 className="h-7 w-18 rounded border border-input bg-card px-2 text-right font-mono text-xs text-foreground"

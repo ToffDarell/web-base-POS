@@ -17,6 +17,7 @@ import {
   X
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { FormattedNumberInput } from '../NumericInput';
 import { printHtmlDocument } from '../../lib/print-slip';
 import type {
   SupplierCatalogItemRecord,
@@ -1920,26 +1921,20 @@ export function SupplierCatalogReviewPanel({
               <div className="grid grid-cols-2 gap-3">
                 <label className="block space-y-1">
                   <span className="font-medium text-muted-foreground">Store retail price (₱)</span>
-                  <input
-                    type="number"
-                    min={0.01}
-                    step="0.01"
+                  <FormattedNumberInput
                     required
                     value={retailPrice}
-                    onChange={(e) => setRetailPrice(e.target.value)}
+                    onValueChange={setRetailPrice}
                     className="h-9 w-full rounded-lg border border-input bg-background px-2.5 font-mono text-foreground"
                   />
                 </label>
 
                 <label className="block space-y-1">
                   <span className="font-medium text-muted-foreground">Wholesale price (₱)</span>
-                  <input
-                    type="number"
-                    min={0.01}
-                    step="0.01"
+                  <FormattedNumberInput
                     required
                     value={wholesalePrice}
-                    onChange={(e) => setWholesalePrice(e.target.value)}
+                    onValueChange={setWholesalePrice}
                     className="h-9 w-full rounded-lg border border-input bg-background px-2.5 font-mono text-foreground"
                   />
                 </label>
@@ -1957,12 +1952,10 @@ export function SupplierCatalogReviewPanel({
 
                 <label className="block space-y-1">
                   <span className="font-medium text-muted-foreground">Min stock alert</span>
-                  <input
-                    type="number"
-                    min={0}
-                    step={1}
+                  <FormattedNumberInput
+                    allowDecimal={false}
                     value={minAlert}
-                    onChange={(e) => setMinAlert(e.target.value)}
+                    onValueChange={setMinAlert}
                     className="h-9 w-full rounded-lg border border-input bg-background px-2.5 font-mono text-foreground"
                   />
                 </label>

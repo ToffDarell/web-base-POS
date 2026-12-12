@@ -12,6 +12,7 @@ import {
   X
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { FormattedNumberInput, UncontrolledCommaInput } from '../NumericInput';
 import { useOperations } from '../OperationsContext';
 import { ReportsComplianceTab } from '../admin/ReportsComplianceTab';
 import { computeEndingBalance, type BranchInfo } from '../../lib/pasarabu-data';
@@ -904,16 +905,14 @@ export function ReportsHub({
                   computeEndingBalance(product),
                   product.adjustmentQty,
                   product.lastPhysicalCount ?? 'Not recorded',
-                  <input
+                  <FormattedNumberInput
                     key="count"
                     aria-label={`Physical count ${product.itemName}`}
-                    type="number"
-                    min="0"
-                    step="1"
+                    allowDecimal={false}
                     placeholder="0"
                     value={count}
-                    onChange={(event) =>
-                      setCounts((previous) => ({ ...previous, [product.id]: event.target.value }))
+                    onValueChange={(next) =>
+                      setCounts((previous) => ({ ...previous, [product.id]: next }))
                     }
                   />,
                   <Button
@@ -1223,7 +1222,7 @@ export function ReportsHub({
               </label>
               <label>
                 Quantity
-                <input name="qty" type="number" min="1" step="1" required />
+                <UncontrolledCommaInput name="qty" allowDecimal={false} required />
               </label>
             </div>
             <div className="flex justify-end gap-2 pt-2">
@@ -1335,11 +1334,11 @@ export function ReportsHub({
             <div className="grid grid-cols-2 gap-3">
               <label>
                 Bill total (₱)
-                <input name="total" type="number" min="0.01" step="0.01" required />
+                <UncontrolledCommaInput name="total" required />
               </label>
               <label>
                 Amount already paid (₱)
-                <input name="paid" type="number" min="0" step="0.01" defaultValue="0" required />
+                <UncontrolledCommaInput name="paid" defaultValue="0" required />
               </label>
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -1433,7 +1432,7 @@ export function ReportsHub({
             </div>
             <label>
               Amount paid (₱)
-              <input name="amount" type="number" required min="0.01" step="0.01" />
+              <UncontrolledCommaInput name="amount" required />
             </label>
             <div className="grid grid-cols-2 gap-3">
               <label>
