@@ -164,18 +164,18 @@ export async function loadOperationsBootstrap(user: AuthedUser): Promise<Operati
         productId: { in: allowedProductIds },
         order: { status: 'COMPLETED', branchId: { in: allowedBranchIds } }
       },
-      select: { productId: true, qty: true, order: { select: { branchId: true } } }
+      select: { productId: true, qty: true, baseQty: true, order: { select: { branchId: true } } }
     });
     for (const item of supplierOrderItems) {
       const k = `${item.order.branchId}:${item.productId}`;
-      soldQtyMap.set(k, (soldQtyMap.get(k) ?? 0) + toNum(item.qty));
+      soldQtyMap.set(k, (soldQtyMap.get(k) ?? 0) + toNum(item.baseQty ?? item.qty));
     }
   } else {
     for (const order of dbOrders) {
       if (order.status !== 'COMPLETED') continue;
       for (const item of order.items) {
         const k = `${order.branchId}:${item.productId}`;
-        soldQtyMap.set(k, (soldQtyMap.get(k) ?? 0) + toNum(item.qty));
+        soldQtyMap.set(k, (soldQtyMap.get(k) ?? 0) + toNum(item.baseQty ?? item.qty));
       }
     }
   }
